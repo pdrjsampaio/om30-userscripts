@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Fila Médica | Risco + Retorno
 // @namespace    https://om30.com.br/
-// @version      2.15.19
+// @version      2.15.20
 // @description  Fila médica contínua no padrão Controle de Salas: coleção nativa completa, filtros estáveis, tempo de espera, ações e retorno médico RT de 36h + profissional do Retorno nativo.
 // @author       Pedro Sampaio - Samp
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Fila-Medica-Risco-Retorno.user.js
@@ -714,9 +714,64 @@
     clearTimeout(agendado); agendado = setTimeout(() => enviar(), 4000);   // junta eventos próximos numa requisição
   }
 
-  window.OM30Senhas = { observar, enviar: () => enviar(),
+  // Classificação de risco (2.15.20): lê a cor que a própria fila mostra (coluna "Risco / Vulnerabilidade")
+  // e manda só senha + cor + data da senha, para o Painel PS separar espera e evasão por cor.
+  // Cada senha/cor vai uma vez por navegador (24 h); reclassificação manda a cor nova.
+  const RISCO_POR_ID = { 1: 'VERMELHO', 2: 'AMARELO', 3: 'VERDE', 4: 'AZUL' };
+  const RISCO_OK = /^(VERMELHO|LARANJA|AMARELO|VERDE|AZUL)$/;
+  function riscoDoItem(it) {
+    const n = norm(it?.nome_grau_risco);
+    return RISCO_OK.test(n) ? n : RISCO_POR_ID[String(it?.grau_risco_id ?? '')] || null;
+  }
+  function diaDoItem(it) {
+    const m = String(it?.data_senha_formatada || '').match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    return m ? `${m[3]}-${m[2]}-${m[1]}` : null;
+  }
+  function horaDoItem(it) {
+    const v = it?.data_senha_timestamp;
+    if (v == null || v === '') return null;
+    const n = Number(v), t = Number.isFinite(n) ? (n < 1e12 ? n * 1000 : n) : Date.parse(v);
+    return Number.isFinite(t) && t > 0 ? new Date(t).toISOString() : null;
+  }
+  function tabelasComRisco() {
+    const raiz = document.querySelector('#classificacao');
+    if (!raiz) return [];
+    const achadas = new Set();
+    for (const tb of raiz.querySelectorAll('table')) {
+      for (let el = tb, i = 0; el && el !== raiz && i < 4; el = el.parentElement, i++) {
+        const vm = el.__vue__;
+        if (vm && Array.isArray(vm.items) && (vm.fields || []).some?.(f => f?.key === 'nome_grau_risco')) { achadas.add(vm); break; }
+      }
+    }
+    return [...achadas];
+  }
+  function varrerRiscos() {
+    if (!API || !KEY || document.visibilityState === 'hidden') return;
+    const tabelas = tabelasComRisco();
+    if (!tabelas.length) return;
+    const un = unidade();
+    if (!un) return;
+    const novos = [];
+    for (const vm of tabelas) for (const it of vm.items) {
+      const senha = norm(it?.senha).replace(/\s+/g, ''), risco = riscoDoItem(it);
+      if (!/^[A-Z]{1,4}\d{1,6}$/.test(senha) || !risco) continue;
+      const diaSenha = diaDoItem(it), chave = `R|${un}|${diaSenha || ''}|${senha}|${risco}`;
+      if (vistos.has(chave)) continue;
+      vistos.set(chave, Date.now());
+      novos.push({ tipo: 'risco', eventId: uuid(), senha, unidade: un, risco, diaSenha, criadaEm: horaDoItem(it) });
+    }
+    if (!novos.length) return;
+    gravarVistos();
+    gravarFila(lerFila().concat(novos));
+    st.enfileirados += novos.length; st.riscos = (st.riscos || 0) + novos.length;
+    clearTimeout(agendado); agendado = setTimeout(() => enviar(), 4000);
+  }
+
+  window.OM30Senhas = { observar, enviar: () => enviar(), varrerRiscos,
     diagnostico: () => ({ ativo: !!(API && KEY), unidade: unidade(), naFila: lerFila().length, ...st }) };
   if (API && KEY) {
+    setInterval(() => { try { varrerRiscos(); } catch {} }, 20000);
+    setTimeout(() => { try { varrerRiscos(); } catch {} }, 8000);
     setInterval(() => { if (lerFila().length) enviar(); }, 30000);
     window.addEventListener('online', () => enviar());
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && lerFila().length) enviar(true); });

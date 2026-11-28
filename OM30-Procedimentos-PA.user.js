@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Procedimentos PA
 // @namespace    https://om30.com.br/
-// @version      2.4.9
+// @version      2.4.10
 // @description  Procedimentos PA + Clínico Porta/SADT + assinatura digital pela rota nativa com confirmação real em listar_assinaveis + proteção de saída + fluxo real do Controle de Salas.
 // @author       Pedro Sampaio - Samp
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Procedimentos-PA.user.js
@@ -3560,8 +3560,30 @@ if (/^\/prontuarios\//.test(__OM30_PA_PATH__) || /^\/encaminhamentos_controle_sa
     function showReturnWarningModal(form, submitter) {
       removeReturnWarningModal();
 
+      // v2.4.10: Raio X como ÚNICA sala → o sistema não mostra a "Ordem de chamada" (sem select).
+      // Aí o Raio X é lido da própria seção "Raio-X" do formulário (linha com situação ainda em aberto).
+      const om30PaFormTemRaioX = f => {
+        if (!f || !f.querySelector) return false;
+        if (f.querySelector('select.selecionar_ordenacao_sala option[value^="radiografia"], input[name="salas_ordem[]"][value^="radiografia"]')) return true;
+        if (f.querySelector('select.selecionar_ordenacao_sala')) return false; // com ordenação, a lista manda
+        for (const h of f.querySelectorAll('h4')) {
+          if (!/^raio[\s-]*x$/i.test(String(h.textContent || '').trim())) continue;
+          let box = (h.closest('.grid_16') || h.parentElement)?.nextElementSibling;
+          while (box && !box.querySelector?.('table')) { if (box.querySelector?.('h4')) { box = null; break; } box = box.nextElementSibling; }
+          const linhas = box ? [...box.querySelectorAll('tbody tr')] : [];
+          const aberta = linhas.some(tr => {
+            const tds = tr.querySelectorAll('td');
+            if (tds.length < 2) return false;
+            const sit = String(tds[tds.length - 1].textContent || '').trim();
+            return sit === '' || /^[—–-]$/.test(sit) || /pendente|aguard/i.test(sit);
+          });
+          if (aberta) return true;
+        }
+        return false;
+      };
+
       // v2.4.3: encaminhamento com Raio X ganha a informação da radiografia no aviso.
-      const comRaioX = !!form?.querySelector?.('select.selecionar_ordenacao_sala option[value^="radiografia"]');
+      const comRaioX = om30PaFormTemRaioX(form);
       const textoRaioX = comRaioX
         ? `<strong>Você solicitou um exame de radiografia.</strong> Tem certeza de que o paciente
            não precisa voltar para a avaliação médica com o resultado do Raio X?<br><br>`
@@ -8101,7 +8123,29 @@ if (/^\/prontuarios\//.test(__OM30_PA_PATH__) || /^\/encaminhamentos_controle_sa
   if (window.__OM30_PA_RX_RETORNO__) return;
   window.__OM30_PA_RX_RETORNO__ = true;
   const NOME = 'encaminhamento_controle_salas[retornar_paciente_para_avaliacao]';
-  const temRaioX = f => !!f.querySelector('select.selecionar_ordenacao_sala option[value^="radiografia"]');
+
+  // v2.4.10: Raio X como ÚNICA sala → o sistema não mostra a "Ordem de chamada" (sem select).
+  // Aí o Raio X é lido da própria seção "Raio-X" do formulário (linha com situação ainda em aberto).
+  const om30PaFormTemRaioX = f => {
+    if (!f || !f.querySelector) return false;
+    if (f.querySelector('select.selecionar_ordenacao_sala option[value^="radiografia"], input[name="salas_ordem[]"][value^="radiografia"]')) return true;
+    if (f.querySelector('select.selecionar_ordenacao_sala')) return false; // com ordenação, a lista manda
+    for (const h of f.querySelectorAll('h4')) {
+      if (!/^raio[\s-]*x$/i.test(String(h.textContent || '').trim())) continue;
+      let box = (h.closest('.grid_16') || h.parentElement)?.nextElementSibling;
+      while (box && !box.querySelector?.('table')) { if (box.querySelector?.('h4')) { box = null; break; } box = box.nextElementSibling; }
+      const linhas = box ? [...box.querySelectorAll('tbody tr')] : [];
+      const aberta = linhas.some(tr => {
+        const tds = tr.querySelectorAll('td');
+        if (tds.length < 2) return false;
+        const sit = String(tds[tds.length - 1].textContent || '').trim();
+        return sit === '' || /^[—–-]$/.test(sit) || /pendente|aguard/i.test(sit);
+      });
+      if (aberta) return true;
+    }
+    return false;
+  };
+  const temRaioX = f => om30PaFormTemRaioX(f);
   function aplicar() {
     for (const f of document.querySelectorAll('form')) {
       if (f.dataset.om30RxRetorno) continue;

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Procedimentos PA
 // @namespace    https://om30.com.br/
-// @version      2.4.10
+// @version      2.4.11
 // @description  Procedimentos PA + Clínico Porta/SADT + assinatura digital pela rota nativa com confirmação real em listar_assinaveis + proteção de saída + fluxo real do Controle de Salas.
 // @author       Pedro Sampaio - Samp
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Procedimentos-PA.user.js
@@ -3861,6 +3861,185 @@ if (/^\/prontuarios\//.test(__OM30_PA_PATH__) || /^\/encaminhamentos_controle_sa
       `;
       document.head.appendChild(style);
     }
+
+    // ============================================================
+    // v2.4.11 • TRAVA CONTRA SALVAR O ENCAMINHAMENTO DUAS VEZES
+    // ------------------------------------------------------------
+    // Caso real (02/12): o Saúde Simples deixa a janela do Controle de Salas
+    // aberta e o Salvar ativo depois do sucesso; um 2º Salvar cria OUTRO
+    // encaminhamento e o paciente aparece duas vezes nas salas.
+    // Regra: o mesmo prontuário já salvo com sucesso (ou com envio em
+    // andamento) nos últimos 30 min → pede confirmação antes de criar outro.
+    // Só marca "salvo" com HTTP 2xx do próprio sistema. Nada é alterado.
+    // ============================================================
+    const OM30_ENC_SALVO_PREFIXO = 'om30:pa:enc-salvo:';
+    const OM30_ENC_JANELA_MS = 30 * 60 * 1000;
+    const om30EncBypass = new WeakSet();
+    const om30EncEmAndamento = new Map();
+
+    function om30EncProntuario(fonte) {
+      try {
+        const params = fonte instanceof HTMLFormElement
+          ? new FormData(fonte)
+          : flowParamsFromBody(fonte);
+        const v = params && params.get('encaminhamento_controle_salas[prontuario_id]');
+        return (String(v || '').match(/\d+/) || [''])[0];
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function om30EncSalvoEm(prontuario) {
+      if (!prontuario) return 0;
+      try {
+        const t = Number(localStorage.getItem(OM30_ENC_SALVO_PREFIXO + prontuario) || 0);
+        return t && Date.now() - t < OM30_ENC_JANELA_MS ? t : 0;
+      } catch (_) {
+        return 0;
+      }
+    }
+
+    function om30EncMarcarSalvo(prontuario) {
+      if (!prontuario) return;
+      try {
+        localStorage.setItem(OM30_ENC_SALVO_PREFIXO + prontuario, String(Date.now()));
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const k = localStorage.key(i);
+          if (!k || !k.startsWith(OM30_ENC_SALVO_PREFIXO)) continue;
+          if (Date.now() - Number(localStorage.getItem(k) || 0) > OM30_ENC_JANELA_MS) localStorage.removeItem(k);
+        }
+      } catch (_) {}
+    }
+
+    function om30EncObservarEnvio(prontuario, promessaStatus) {
+      if (!prontuario) return;
+      om30EncEmAndamento.set(prontuario, Date.now());
+      Promise.resolve(promessaStatus)
+        .then(status => { if (status >= 200 && status < 300) om30EncMarcarSalvo(prontuario); })
+        .catch(() => {})
+        .finally(() => om30EncEmAndamento.delete(prontuario));
+    }
+
+    {
+      const xhrOpenAntes = XMLHttpRequest.prototype.open;
+      const xhrSendAntes = XMLHttpRequest.prototype.send;
+      if (!xhrSendAntes.__om30PaEncDuplo) {
+        const abrir = function(method, url) {
+          this.__om30EncMetodo = String(method || '').toUpperCase();
+          this.__om30EncUrl = String(url || '');
+          return xhrOpenAntes.apply(this, arguments);
+        };
+        abrir.__om30PaEncDuplo = true;
+        XMLHttpRequest.prototype.open = abrir;
+        const enviar = function(body) {
+          if (this.__om30EncMetodo === 'POST' && targetPath(this.__om30EncUrl) === CONTROL_ROOMS_PATH) {
+            const xhr = this;
+            om30EncObservarEnvio(om30EncProntuario(body), new Promise(ok =>
+              xhr.addEventListener('loadend', () => ok(Number(xhr.status || 0)), { once: true })));
+          }
+          return xhrSendAntes.apply(this, arguments);
+        };
+        enviar.__om30PaEncDuplo = true;
+        XMLHttpRequest.prototype.send = enviar;
+      }
+      const fetchAntes = window.fetch;
+      if (typeof fetchAntes === 'function' && !fetchAntes.__om30PaEncDuplo) {
+        const novo = function(input, init = {}) {
+          const p = fetchAntes.apply(this, arguments);
+          try {
+            const url = typeof input === 'string' ? input : (input?.url || '');
+            const metodo = String(init?.method || input?.method || 'GET').toUpperCase();
+            if (metodo === 'POST' && targetPath(url) === CONTROL_ROOMS_PATH) {
+              om30EncObservarEnvio(om30EncProntuario(init?.body), Promise.resolve(p).then(r => Number(r?.status || 0)));
+            }
+          } catch (_) {}
+          return p;
+        };
+        novo.__om30PaEncDuplo = true;
+        window.fetch = novo;
+      }
+    }
+
+    function om30EncHora(t) {
+      try {
+        return new Date(t).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function om30EncMostrarAviso(form, submitter, quando, emAndamento) {
+      removeReturnWarningModal();
+      const backdrop = document.createElement('div');
+      backdrop.id = 'om30-pa-return-warning-backdrop';
+      backdrop.dataset.om30EncDuplo = '1';
+      const texto = emAndamento
+        ? 'O encaminhamento deste paciente <span style="display:inline;font-weight:650;color:#111">ainda está sendo salvo</span>. Aguarde a mensagem de sucesso.'
+        : `O encaminhamento deste paciente <span style="display:inline;font-weight:650;color:#111">já foi salvo às ${om30EncHora(quando)}</span>.`;
+      backdrop.innerHTML = `
+        <div class="om30-pa-return-warning-card" role="dialog" aria-modal="true" aria-labelledby="om30-pa-enc-duplo-titulo">
+          <button type="button" class="om30-pa-return-warning-close" aria-label="Fechar">×</button>
+          <div class="om30-pa-return-warning-title" id="om30-pa-enc-duplo-titulo">Encaminhamento já salvo</div>
+          <div class="om30-pa-return-warning-text">
+            ${texto}<br><br>
+            Salvar de novo <span style="display:inline;font-weight:650;color:#111">cria outro encaminhamento</span> e o paciente fica duas vezes na fila das salas.
+          </div>
+          <div class="om30-pa-return-warning-actions">
+            <button type="button" class="om30-pa-return-warning-back" data-om30-enc="fechar">Não salvar de novo</button>
+            ${emAndamento ? '' : '<button type="button" class="om30-pa-return-warning-continue" data-om30-enc="outro">Criar outro encaminhamento</button>'}
+          </div>
+        </div>`;
+      const fechar = () => removeReturnWarningModal();
+      backdrop.addEventListener('click', ev => {
+        const b = ev.target.closest('button');
+        if (ev.target === backdrop || (b && (b.dataset.om30Enc === 'fechar' || b.classList.contains('om30-pa-return-warning-close')))) {
+          fechar();
+          return;
+        }
+        if (b && b.dataset.om30Enc === 'outro') {
+          fechar();
+          om30EncBypass.add(form);
+          window.setTimeout(() => {
+            try {
+              if (typeof form.requestSubmit === 'function') form.requestSubmit(submitter instanceof HTMLElement ? submitter : undefined);
+              else if (submitter && typeof submitter.click === 'function') submitter.click();
+            } finally {
+              window.setTimeout(() => om30EncBypass.delete(form), 0);
+            }
+          }, 0);
+        }
+      });
+      document.body.appendChild(backdrop);
+      document.documentElement.classList.add('om30-pa-return-warning-open');
+      document.body.classList.add('om30-pa-return-warning-open');
+    }
+
+    // Registrado ANTES do aviso de retorno: roda primeiro no mesmo clique.
+    document.addEventListener('submit', event => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement)) return;
+      if (targetPath(form.action || location.href) !== CONTROL_ROOMS_PATH) return;
+      if (om30EncBypass.has(form)) return;
+      const prontuario = om30EncProntuario(form);
+      if (!prontuario) return;
+      const emAndamento = om30EncEmAndamento.has(prontuario);
+      const quando = om30EncSalvoEm(prontuario);
+      if (!emAndamento && !quando) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      om30EncMostrarAviso(form, event.submitter || null, quando, emAndamento);
+    }, true);
+
+    window.OM30_PA_ENC_DUPLO_STATUS = () => {
+      const r = [];
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k && k.startsWith(OM30_ENC_SALVO_PREFIXO)) r.push({ prontuario: k.slice(OM30_ENC_SALVO_PREFIXO.length), salvo_as: om30EncHora(Number(localStorage.getItem(k))) });
+        }
+      } catch (_) {}
+      return { versao: '2.4.11', salvos_ultimos_30min: r, em_andamento: [...om30EncEmAndamento.keys()] };
+    };
 
     document.addEventListener('submit', event => {
       const form = event.target;

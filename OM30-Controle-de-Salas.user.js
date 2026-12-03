@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Controle de Salas
 // @namespace    om30-guaruja
-// @version      3.1.22
+// @version      3.1.23
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Controle-de-Salas.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Controle-de-Salas.user.js
 // @description  Controle de Salas OM30: fila, histórico, risco, dados do munícipe, medicação, alergia, cancelamento, pendências e presença Cloudflare.
@@ -33,6 +33,7 @@
     }
 
     /* OM30 - CONTROLE DE SALAS v3.1.14
+     * v3.1.23: "Hoje" = encaminhados desde a meia-noite; "24 horas" = últimas 24 h (antes os dois seguravam qualquer ativo de ontem). Cancelar da sala sem current_profissional usa /current_usuario.
      * v3.1.22: volta ao comportamento da 3.1.20 (ficha em aba nova), a pedido do dono; a 3.1.21 (mesma aba) foi desfeita.
      * v3.1.20: sala Raio-X mostra a observação do médico (linha "OBS. RAIO-X (...)" da Conduta, gravada pelo Procedimentos PA 2.4.8) na lista e, ao abrir o paciente, no topo da tela e em "Anotações da Enfermagem" quando vazio.
      * v3.1.19: sala Procedimentos de Enfermagem (sutura) com o filtro "Pediatria" (senhas PD/PP), igual à Medicação e aos Exames: Mostrar Clínico | Pediatria | Histórico; local com "Pediatria" no nome abre em Pediatria.
@@ -359,13 +360,17 @@
             // da meia-noite e ainda esperava sumia da fila na virada do dia (num PC em "Hoje" sumia,
             // no outro em "24 horas" aparecia). Agora pede também ontem e a tela mostra hoje + quem
             // ainda está Em Espera/Em Andamento (manterAtivos), em qualquer sala (inclusive Raio-X).
-            const ini = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - Math.max(1, p.dias));
+            // v3.1.23: a pedido do dono, "Hoje" e "24 horas" voltam a ser diferentes. Com manterAtivos os
+            // dois seguravam qualquer ativo de ontem (ex.: ficha vazia PF0034 de 02/12 presa em 03/12).
+            // Agora "Hoje" = encaminhados desde a meia-noite; "24 horas" = encaminhados nas últimas 24 h.
+            // Quem chegou antes da meia-noite e ainda espera aparece no "24 horas".
+            const ini = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - p.dias);
             const inicioHoje = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate());
             return {
                 dataInicial: isoDia(ini),
                 dataFinal: isoDia(agora),
                 minimo: p.horas ? new Date(agora.getTime() - p.horas * 3600e3) : inicioHoje,
-                manterAtivos: true,
+                manterAtivos: false,
             };
         }
 
@@ -921,11 +926,11 @@
         // (pendente=false, cancelada=true, para_atendimento=false, para_cancelamento=true,
         // canceled_at, profissional_cancelamento_id, justificativa_cancelamento).
         // Devolve quantos itens foram marcados; erro se faltar algum campo.
-        function marcarCancelamento(form, { motivo, momento, reavaliar = false, justificativaReavaliacao = '' }) {
+        function marcarCancelamento(form, { motivo, momento, reavaliar = false, justificativaReavaliacao = '', profissionalReserva = '' }) {
             const just = String(motivo || '').trim();
             if (!just) throw new Error('motivo obrigatório');
-            const profissional = (form.querySelector('#current_profissional') || {}).value;
-            if (!profissional) throw new Error('profissional atual não encontrado na tela de aplicação');
+            const profissional = (form.querySelector('#current_profissional') || {}).value || String(profissionalReserva || '').trim();
+            if (!profissional) throw new Error('não consegui confirmar quem está logado neste computador. Aperte F5 e tente de novo');
             const caixa = form.querySelector('#encaminhamento_medicacao_encaminhar_paciente_para_reavaliacao_medica');
             const justEnc = form.querySelector('#encaminhamento_medicacao_justificativa_encaminhamento');
             if (reavaliar && (!caixa || !justEnc)) throw new Error('campo de reavaliação médica não encontrado');
@@ -7209,6 +7214,17 @@
                 document.body.appendChild(fundo);
             });
         }
+        let profLogadoCache='';
+        async function profissionalLogadoId(){
+            if(profLogadoCache)return profLogadoCache;
+            try{
+                const csrf=document.querySelector('meta[name="csrf-token"]')?.content||'';
+                const r=await fetch('/current_usuario',{credentials:'same-origin',cache:'no-store',headers:{Accept:'*/*','X-Requested-With':'XMLHttpRequest',...(csrf?{'X-CSRF-Token':csrf}:{})}});
+                const u=r.ok?await r.json():null;const id=String(u?.profissional_id??'').trim();
+                if(/^\d+$/.test(id))profLogadoCache=id;
+            }catch(_){}
+            return profLogadoCache;
+        }
         async function cancelarSetorDireto(it,setor){
             const id=idGenerico(it,setor);if(!id)return;
             const escolha=await escolhaCancelamentoSetor(setor,it);if(!escolha)return;
@@ -7216,14 +7232,19 @@
             const r=await fetch(`${setor.endpoint}/${encodeURIComponent(id)}/edit`,{credentials:'same-origin',cache:'no-store',headers:{Accept:'text/html,application/xhtml+xml','X-OM30-Intentional-Edit':'1'}});
             if(!r.ok)throw new Error(`HTTP ${r.status}`);const doc=new DOMParser().parseFromString(await r.text(),'text/html');
             const form=doc.querySelector(`form.${setor.formClass},form[id^="${setor.formPrefix}"]`);if(!form)throw new Error('Ficha não editável');
-            const profissional=[...form.querySelectorAll('#current_profissional,input[name="current_profissional"]')].map(x=>String(x.value||'').trim()).find(Boolean)||'';if(!profissional)throw new Error('Profissional atual não encontrado');
+            // 3.1.23: a ficha só traz o profissional logado (current_profissional) dentro dos itens; ficha sem item
+            // em aberto vem sem ele. Reserva: profissional_id de /current_usuario (conferido nas capturas: é o
+            // MESMO número do current_profissional nas 4 salas). Sem nenhum dos dois, não grava nada.
+            let profissional=[...form.querySelectorAll('#current_profissional,input[name="current_profissional"],input[id$="_current_profissional"]')].map(x=>String(x.value||'').trim()).find(Boolean)||'';
+            if(!profissional)profissional=await profissionalLogadoId();
+            if(!profissional)throw new Error('Não consegui confirmar quem está logado neste computador. Aperte F5 e tente de novo; nada foi alterado.');
             // Reavaliação médica (mesmos campos que a ficha tem: caixa + justificativa do encaminhamento).
             {const caixaReav=form.querySelector('input[type="checkbox"][name$="[encaminhar_paciente_para_reavaliacao_medica]"]'),justEnc=form.querySelector('textarea[name$="[justificativa_encaminhamento]"],input[name$="[justificativa_encaminhamento]"]');
             if(escolha.reavaliar&&(!caixaReav||!justEnc))throw new Error('Esta ficha não tem a opção de reavaliação médica');
             if(caixaReav)caixaReav.checked=!!escolha.reavaliar;if(justEnc)justEnc.value=escolha.reavaliar?escolha.justificativaReavaliacao:'';}
             const blocos=[...form.querySelectorAll('.item-encaminhamento-controle-salas')];let qtd=0;const momento=new Date().toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:false});
             for(const item of blocos){const feito=item.querySelector(`input[name$="[${setor.feito}]"],input[id$="_${setor.feito}"]`),cancel=item.querySelector('input[name$="[cancelado]"],input[id$="_cancelado"]');if(!cancel||/^(true|1)$/i.test(String(cancel.value))||/^(true|1)$/i.test(String(feito&&feito.value)))continue;const just=item.querySelector('input[name$="[justificativa_cancelamento]"],textarea[name$="[justificativa_cancelamento]"],input[id$="_justificativa_cancelamento"],textarea[id$="_justificativa_cancelamento"]'),at=item.querySelector('input[name$="[canceled_at]"],input[id$="_canceled_at"]'),prof=item.querySelector('input[name$="[profissional_cancelamento_id]"],input[id$="_profissional_cancelamento_id"]');if(!just||!at||!prof)throw new Error('Campos de cancelamento incompletos');cancel.value='true';if(feito)feito.value='false';just.value=escolha.motivo;at.value=momento;prof.value=profissional;qtd++;}
-            if(!qtd)throw new Error('Nenhum item pendente');
+            if(!qtd)throw new Error(blocos.length?`Todos os itens desta ficha já estão feitos ou cancelados; nada foi alterado. Se o paciente continua na lista de ${setor.nome}, aperte F5; se continuar, avise com a senha.`:`Esta ficha não tem itens de ${setor.nome} para cancelar; nada foi alterado. Se o paciente continua na lista, aperte F5; se continuar, avise com a senha.`);
             const fd=new FormData(form),body=new URLSearchParams();for(const [k,v] of fd.entries())if(typeof v==='string')body.append(k,v);if(!body.has('button'))body.append('button','');const headers={'Content-Type':'application/x-www-form-urlencoded; charset=UTF-8',Accept:'*/*;q=0.5, text/javascript, application/javascript, application/ecmascript, application/x-ecmascript','X-Requested-With':'XMLHttpRequest'};const csrf=document.querySelector('meta[name="csrf-token"]');if(csrf&&csrf.content)headers['X-CSRF-Token']=csrf.content;
             const sv=await fetch(form.getAttribute('action')||setor.endpoint,{method:(form.getAttribute('method')||'post').toUpperCase(),credentials:'same-origin',cache:'no-store',headers,body:body.toString()});const txt=await sv.text();if(!sv.ok)throw new Error(`Salvar HTTP ${sv.status}`);
             const m=txt.match(/concluirSenhaOpcional\(\s*["']([^"']+)["']\s*,\s*\{[\s\S]*?atendimento_id\s*:\s*(\d+)\s*,[\s\S]*?atendimento_type\s*:\s*["']([^"']+)["']/i);if(m&&typeof window.concluirSenhaOpcional==='function')await window.concluirSenhaOpcional(m[1],{atendimento_id:+m[2],atendimento_type:m[3]});
@@ -8915,6 +8936,20 @@
             await window.concluirSenhaOpcional(c.tipo, { atendimento_id: c.atendimentoId, atendimento_type: c.atendimentoType });
         }
 
+        // 3.1.23: reserva quando a tela de aplicação vem sem current_profissional (mesma fonte do cancelar das salas).
+        let profReservaMed = '';
+        async function profissionalReservaMed() {
+            if (profReservaMed) return profReservaMed;
+            try {
+                const csrf = (document.querySelector('meta[name="csrf-token"]') || {}).content || '';
+                const r = await fetch('/current_usuario', { credentials: 'same-origin', cache: 'no-store', headers: Object.assign({ Accept: '*/*', 'X-Requested-With': 'XMLHttpRequest' }, csrf ? { 'X-CSRF-Token': csrf } : {}) });
+                const u = r.ok ? await r.json() : null;
+                const v = String((u && u.profissional_id) == null ? '' : u.profissional_id).trim();
+                if (/^\d+$/.test(v)) profReservaMed = v;
+            } catch (_) {}
+            return profReservaMed;
+        }
+
         async function cancelarDaLinha(id) {
             if (CANC.emCurso.size) return aviso('Espere o cancelamento em andamento terminar.');
             const it = itemPorId(id);
@@ -8938,7 +8973,8 @@
                 const form = await carregarFormularioAplicacao(id);
                 tocouAtendimento = true;
                 etapa = 'marcar os itens como cancelados';
-                const n = N.marcarCancelamento(form, Object.assign({ momento: momentoCancelamento() }, escolha));
+                const reservaProf = (form.querySelector('#current_profissional') || {}).value ? '' : await profissionalReservaMed();
+                const n = N.marcarCancelamento(form, Object.assign({ momento: momentoCancelamento(), profissionalReserva: reservaProf }, escolha));
                 if (!n) throw new Error('nenhum item pendente na tela de aplicação');
                 etapa = 'salvar';
                 const salvo = await salvarFormulario(form);

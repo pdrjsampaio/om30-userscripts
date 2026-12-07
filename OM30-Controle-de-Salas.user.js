@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Controle de Salas
 // @namespace    om30-guaruja
-// @version      3.1.24
+// @version      3.1.25
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Controle-de-Salas.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Controle-de-Salas.user.js
 // @description  Controle de Salas OM30: fila, histórico, risco, dados do munícipe, medicação, alergia, cancelamento, pendências e presença Cloudflare.
@@ -33,6 +33,7 @@
     }
 
     /* OM30 - CONTROLE DE SALAS v3.1.14
+     * v3.1.25: Exames: corrige a 3.1.24, que não achava a linha da coleta e não ajustava nada.
      * v3.1.24: Exames: "COLETA DE MATERIAL PARA EXAME LABORATORIAL" sai com no máximo 1 (sangue) ou 2 (sangue + urina) ao salvar a ficha; antes somava 1 por exame. Só diminui, nunca aumenta; coleta lançada à mão não muda.
      * v3.1.23: "Hoje" = encaminhados desde a meia-noite; "24 horas" = últimas 24 h (antes os dois seguravam qualquer ativo de ontem). Cancelar da sala sem current_profissional usa /current_usuario.
      * v3.1.22: volta ao comportamento da 3.1.20 (ficha em aba nova), a pedido do dono; a 3.1.21 (mesma aba) foi desfeita.
@@ -11114,7 +11115,8 @@
             const temOutro = nomes.some(n => n && !URINA.test(n));
             const limite = temUrina && temOutro ? 2 : 1;
             for (const tr of form.querySelectorAll('#procedimentos_bpa_temporarios_controle_salas .entity_table tr')) {
-                if (!visivel(tr) || !COLETA.test(tr.textContent || '')) continue;
+                const texto = (tr.textContent || '') + ' ' + [...tr.querySelectorAll('input')].map(i => i.value || '').join(' ');
+                if (!visivel(tr) || !COLETA.test(texto)) continue;
                 if (!ehSim(tr.querySelector('input[id*="automatico"]'))) continue; // lançada à mão: não mexe
                 const q = tr.querySelector('input[id*="quantidade"]');
                 const atual = parseInt(q && q.value, 10);

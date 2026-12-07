@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Controle de Salas
 // @namespace    om30-guaruja
-// @version      3.1.23
+// @version      3.1.24
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Controle-de-Salas.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Controle-de-Salas.user.js
 // @description  Controle de Salas OM30: fila, histórico, risco, dados do munícipe, medicação, alergia, cancelamento, pendências e presença Cloudflare.
@@ -33,6 +33,7 @@
     }
 
     /* OM30 - CONTROLE DE SALAS v3.1.14
+     * v3.1.24: Exames: "COLETA DE MATERIAL PARA EXAME LABORATORIAL" sai com no máximo 1 (sangue) ou 2 (sangue + urina) ao salvar a ficha; antes somava 1 por exame. Só diminui, nunca aumenta; coleta lançada à mão não muda.
      * v3.1.23: "Hoje" = encaminhados desde a meia-noite; "24 horas" = últimas 24 h (antes os dois seguravam qualquer ativo de ontem). Cancelar da sala sem current_profissional usa /current_usuario.
      * v3.1.22: volta ao comportamento da 3.1.20 (ficha em aba nova), a pedido do dono; a 3.1.21 (mesma aba) foi desfeita.
      * v3.1.20: sala Raio-X mostra a observação do médico (linha "OBS. RAIO-X (...)" da Conduta, gravada pelo Procedimentos PA 2.4.8) na lista e, ao abrir o paciente, no topo da tela e em "Anotações da Enfermagem" quando vazio.
@@ -11084,3 +11085,61 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', aplicar);
   else aplicar();
 })();
+
+// ===== OM30 COLETA ÚNICA (Exames: no máximo 1 coleta de sangue + 1 de urina) =====
+// O sistema soma +1 em "0201020041 - COLETA DE MATERIAL PARA EXAME LABORATORIAL" para cada exame
+// coletado da lista de faturamento automático (9 exames de sangue = Coleta 9). A coleta é uma só
+// por paciente: sangue = 1; com urina junto = 2. Na hora de salvar a ficha de Exames a quantidade
+// dessa linha é ajustada (só para menos, nunca para mais). Na tela o campo vem travado, mas o
+// sistema aceita o valor enviado (testado no homolog: Coleta 3 → 1, gravou 1).
+// Ajusta só no envio, e não antes: se a técnica cancelar um exame depois do ajuste, o sistema tira
+// 1 da quantidade e, com 1, apagaria a linha inteira da coleta.
+(() => {
+    'use strict';
+    if (window.__OM30_COLETA_UNICA__) return;
+    window.__OM30_COLETA_UNICA__ = true;
+    const COLETA = /0201020041|COLETA DE MATERIAL PARA EXAME LABORATORIAL/i;
+    const URINA = /URIN|URO|\bEAS\b/i;
+    const ehSim = el => !!el && /^(?:true|t|1)$/i.test(String(el.value || '').trim());
+    const visivel = tr => tr.style.display !== 'none' && !tr.hidden;
+    const nomeExame = item => (String(item.textContent || '').replace(/\s+/g, ' ').match(/Exame\s+(.+?)\s+Quantidade/i) || [])[1] || '';
+    function ajustar(form) {
+        try {
+            if (!form || !form.querySelector('.encaminhamento-exame-aplicacao')) return;
+            const coletados = [...form.querySelectorAll('.encaminhamento-exame-aplicacao')]
+                .filter(it => ehSim(it.querySelector('input[id$="_coletado"]')) && !ehSim(it.querySelector('input[id$="_cancelado"]')));
+            if (!coletados.length) return;
+            const nomes = coletados.map(nomeExame);
+            const temUrina = nomes.some(n => URINA.test(n));
+            const temOutro = nomes.some(n => n && !URINA.test(n));
+            const limite = temUrina && temOutro ? 2 : 1;
+            for (const tr of form.querySelectorAll('#procedimentos_bpa_temporarios_controle_salas .entity_table tr')) {
+                if (!visivel(tr) || !COLETA.test(tr.textContent || '')) continue;
+                if (!ehSim(tr.querySelector('input[id*="automatico"]'))) continue; // lançada à mão: não mexe
+                const q = tr.querySelector('input[id*="quantidade"]');
+                const atual = parseInt(q && q.value, 10);
+                if (!q || !(atual > limite)) continue;
+                q.value = String(limite);
+                console.info(`[OM30] coleta ${atual} → ${limite}`);
+            }
+        } catch (e) { console.warn('[OM30] coleta única', e && e.message || e); }
+    }
+    // O Salvar do sistema confirma e depois faz $(form).trigger('submit'): um handler jQuery no
+    // próprio form roda antes do envio (e antes dos handlers ligados no document).
+    const ligados = new WeakSet();
+    function ligar() {
+        const $ = window.jQuery;
+        for (const form of document.querySelectorAll('form')) {
+            if (ligados.has(form) || !form.querySelector('.encaminhamento-exame-aplicacao')) continue;
+            ligados.add(form);
+            if ($) $(form).on('submit.om30coleta', () => ajustar(form));
+        }
+    }
+    document.addEventListener('submit', ev => { if (ev.target instanceof HTMLFormElement) ajustar(ev.target); }, true);
+    document.addEventListener('click', ev => {
+        if (ev.target && ev.target.closest && ev.target.closest('.salvar-encaminhamento-controle-salas')) ligar();
+    }, true);
+    const iniciar = () => { ligar(); let n = 0; const t = setInterval(() => { ligar(); if (++n > 20) clearInterval(t); }, 1000); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+})();
+// ===== FIM OM30 COLETA ÚNICA =====

@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Preencher Profissional - Saúde Simples
 // @namespace    saudesimples-guaruja
-// @version      4.27
-// @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Preencher-Profissional.meta.js
+// @version      4.28
+// @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Preencher-Profissional.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Preencher-Profissional.user.js
-// @description  Lê a Ficha de Cadastro (AcroForm ou PDF assinado/achatado), preenche o profissional, deduz órgão de classe pelo CBO e consulta CNS/CNES pelo CPF.
+// @description  Lê a Ficha de Cadastro (AcroForm ou PDF assinado/achatado) ou os dados colados em texto, preenche o profissional, deduz órgão de classe pelo CBO e consulta CNS/CNES pelo CPF.
 // @author       Pedro Sampaio
 // @match        https://guaruja.saudesimples.net/profissionais/new*
 // @match        https://*.saudesimples.net/profissionais/new*
@@ -360,11 +360,120 @@
     };
   }
 
+  /* ---------- texto colado (4.28) ---------- */
+  // Lê dados no formato "RÓTULO: valor", um por linha (mensagem de WhatsApp, e-mail ou .txt).
+  // Devolve o MESMO objeto que montar() devolve para a ficha PDF, então o preenchimento é o mesmo.
+  const CONSELHOS = 'CRM|COREN|CRO|CRF|CRP|CRN|CREFITO|CRESS|CREF|CRBM|CRBIO|CRFA|CRFO|CRMV|CRTR|CRQ|CRA|CRC|OAB';
+  // CBO de médico pela especialidade (só os que têm código certo; o resto vai pelo texto)
+  const CBO_MEDICO = [
+    [/generalista|clinic[oa]( geral)?$|^clinico|medicina geral|^geral$/, '225125', 'Médico clínico'],
+    [/pediatr/, '225124', 'Médico pediatra'],
+  ];
+  function dataTexto(v){
+    const m = String(v||'').match(/(\d{1,2})\s*[\/.\-]\s*(\d{1,2})\s*[\/.\-]\s*(\d{2,4})/);
+    if (!m) return '';
+    let y = m[3]; if (y.length === 2) y = (Number(y) > 30 ? '19' : '20') + y;
+    return m[1].padStart(2,'0') + '/' + m[2].padStart(2,'0') + '/' + y;
+  }
+  function lerTexto(texto){
+    const linhas = String(texto||'').replace(/\r/g,'').split('\n');
+    const d = { nome:'', nomeMae:'', nomePai:'', email:'', celular:'', rg:'', cpf:'', dataNascimento:'', dataAdmissao:'',
+      cep:'', logradouro:'', numero:'', bairro:'', cidadeResid:'', municipioNasc:'', municipioNascOriginal:'',
+      ufNascPeloMunicipio:'', ufNascFicha:'', ufNasc:'', ufRg:'', ufConselho:'', nacionalidade:'', raca:'',
+      escolaridade:'', conselho:'', funcaoCBO:'', unidade:'', sexo:'', autonomo:false, cns:'',
+      origem:'texto', siglaConselho:'', naoUsados:[], cboPeloTexto:'' };
+    let funcao = '', especialidade = '', area = '', endereco = '';
+    for (const bruta of linhas) {
+      const i = bruta.indexOf(':');
+      if (i < 1) continue;
+      const rotulo = bruta.slice(0, i).trim(), v = bruta.slice(i + 1).trim();
+      if (!v) continue;
+      const r = norm(rotulo).replace(/[^a-z0-9 \-\/]/g, ' ').replace(/\s+/g, ' ').trim();
+      const mc = rotulo.match(new RegExp('^\\s*(?:n[º°o.]?\\s*(?:do\\s+)?)?(' + CONSELHOS + ')\\b\\s*(?:[-\\/ ]\\s*([A-Za-z]{2})\\b)?', 'i'));
+      if (mc) {                                                   // "CRM-SP: 123456"
+        d.siglaConselho = mc[1].toUpperCase();
+        d.conselho = soDig(v) || v;
+        const ufv = (v.match(/[-\/ ]\s*([A-Za-z]{2})\s*$/) || [])[1];
+        const uf = String(mc[2] || ufv || '').toUpperCase();
+        if (UFS_BRASIL[uf]) d.ufConselho = uf;
+      } else if (/conselho|registro profissional/.test(r)) {
+        d.conselho = soDig(v) || v;
+        const uf = String((v.match(/[-\/ ]\s*([A-Za-z]{2})\s*$/) || [])[1] || '').toUpperCase();
+        if (UFS_BRASIL[uf]) d.ufConselho = uf;
+      }
+      else if (/^cpf\b/.test(r)) d.cpf = soDig(v);
+      else if (/^(rg|identidade|documento de identidade)\b/.test(r)) {
+        const uf = String((v.match(/(?:ssp|sds|sesp|pc|detran)?\s*[-\/ ]\s*([A-Za-z]{2})\s*$/i) || [])[1] || '').toUpperCase();
+        if (UFS_BRASIL[uf]) { d.ufRg = uf; d.rg = v.replace(/\s*(?:ssp|sds|sesp|pc|detran)?\s*[-\/ ]\s*[A-Za-z]{2}\s*$/i, '').trim(); }
+        else d.rg = v;
+      }
+      else if (/\bmae\b/.test(r)) d.nomeMae = v;
+      else if (/\bpai\b/.test(r)) d.nomePai = v;
+      else if (/^nome\b/.test(r)) d.nome = v;
+      else if (/nasc/.test(r) && /munic|cidade|natural|local/.test(r)) {
+        const mu = separarMunicipioUf(v); d.municipioNasc = mu.municipio; d.municipioNascOriginal = mu.original; d.ufNascPeloMunicipio = mu.uf; d.ufNasc = mu.uf;
+      }
+      else if (/^naturalidade/.test(r)) { const mu = separarMunicipioUf(v); d.municipioNasc = mu.municipio; d.municipioNascOriginal = mu.original; d.ufNascPeloMunicipio = mu.uf; d.ufNasc = mu.uf; }
+      else if (/nasc/.test(r)) d.dataNascimento = dataTexto(v);
+      else if (/admiss|entrada|inicio/.test(r)) d.dataAdmissao = dataTexto(v);
+      else if (/endereco|logradouro|residencia/.test(r)) endereco = v;
+      else if (/^cep\b/.test(r)) d.cep = soDig(v);
+      else if (/^bairro/.test(r)) d.bairro = v;
+      else if (/^(cidade|municipio)( de residencia)?$/.test(r)) d.cidadeResid = v;
+      else if (/\be[ -]?mail\b/.test(r)) d.email = v.toLowerCase();
+      else if (/celular|telefone|whats|contato/.test(r)) { let t = soDig(v); if (t.length === 13 && t.startsWith('55')) t = t.slice(2); d.celular = t; }
+      else if (/cartao (do )?sus|\bcns\b|cartao nacional/.test(r)) { const n = soDig(v); if (n.length === 15) d.cns = n; }
+      else if (/^(sexo|genero)/.test(r)) { const s = norm(v); d.sexo = /^m|masc/.test(s) ? 'M' : /^f|fem/.test(s) ? 'F' : ''; }
+      else if (/cbo|funcao|cargo|ocupacao/.test(r)) funcao = v;
+      else if (/especialidade/.test(r)) especialidade = v;
+      else if (/area de atuacao/.test(r)) area = v;
+      else if (/unidade|local de (atendimento|trabalho)|lotacao/.test(r)) d.unidade = v;
+      else if (/escolaridade|formacao academica/.test(r)) d.escolaridade = v;
+      else if (/raca|\bcor\b/.test(r)) d.raca = v;
+      else if (/nacionalidade/.test(r)) d.nacionalidade = v;
+      else if (/vinculo/.test(r)) d.autonomo = /autonom/.test(norm(v));
+      else d.naoUsados.push(rotulo);
+    }
+    // endereço: tira o CEP do meio e separa o número (mesma regra da ficha PDF)
+    if (endereco) {
+      const mcep = endereco.match(/\bcep\b[\s:.\-]*(\d{2}\.?\d{3}\s*-?\s*\d{3})/i) || endereco.match(/\b(\d{5}-\d{3})\b/);
+      if (mcep) { if (!d.cep) d.cep = soDig(mcep[1]); endereco = endereco.replace(mcep[0], ' ').replace(/[\s,;\-]+$/, '').replace(/\s+/g, ' ').trim(); }
+      let logr = endereco, num = '';
+      const mm = endereco.match(/^(.*?),\s*(?:n[º°o.]?\s*)?(\d+[A-Za-z]?)\b/i) || endereco.match(/^(.+?)[,\s]+(?:n[º°o.]?\s*)?(\d{1,6}[A-Za-z]?)\s*$/i);
+      if (mm) { logr = mm[1].replace(/[,\s]+$/, '').trim(); num = mm[2].trim(); }
+      d.logradouro = logr; d.numero = num;
+    }
+    // unidade: "GUARUJA PAM" -> "PAM" (o município não faz parte do nome da unidade)
+    if (d.unidade) {
+      const semCidade = d.unidade.replace(/^\s*guaruj[aá]\b[\s\-–—\/:,]*/i, '').trim();
+      if (semCidade.length >= 3) d.unidade = semCidade;
+    }
+    // ocupação: o que vier escrito como função/CBO manda; médico sem função usa a especialidade
+    if (funcao) d.funcaoCBO = funcao;
+    else if (d.siglaConselho === 'CRM') {
+      const e = norm(especialidade);
+      const achou = CBO_MEDICO.find(([re]) => re.test(e || 'generalista'));
+      if (achou) { d.funcaoCBO = achou[1]; d.cboPeloTexto = (especialidade || 'sem especialidade') + ' → ' + achou[2] + ' (' + achou[1] + ')'; }
+      else { d.funcaoCBO = 'Médico ' + especialidade; d.cboPeloTexto = especialidade + ' → ' + d.funcaoCBO; }
+    } else if (especialidade) d.funcaoCBO = especialidade;
+    // conselho de médico = curso superior completo (só se o texto não disser outra coisa)
+    if (!d.escolaridade && d.siglaConselho) d.escolaridade = 'Superior completo';
+    if (area) d.naoUsados.push('Área de atuação');
+    return d;
+  }
+  /* ---------- fim texto colado ---------- */
+
   /* ---------- preenche ---------- */
   const rel = { ok: [], vazio: [] };
   let avisoCboPersistente = '';
   async function preencher(d) {
     rel.ok = []; rel.vazio = []; avisoCboPersistente = '';
+    if (d.origem === 'texto') {
+      rel.ok.push('Lido do texto colado');
+      if (d.cboPeloTexto) rel.ok.push('CBO pela especialidade: ' + d.cboPeloTexto);
+      if (d.naoUsados && d.naoUsados.length) rel.vazio.push('Sem campo no cadastro (não preenchido): ' + d.naoUsados.join(', '));
+      if (!d.sexo) { /* o aviso "Sexo (confira)" já sai abaixo */ }
+    }
 
     // Município com UF embutida tem prioridade sobre UF1.
     // Não é uma inferência por nome da cidade: a sigla precisa estar escrita na própria ficha.
@@ -393,6 +502,7 @@
     setT('profissional_identidade_numero', d.rg, 'RG');
     setT('profissional_numero_conselho', d.conselho, 'Conselho');
     setDataSemCalendario('profissional_data_admissao', d.dataAdmissao, 'Admissão');
+    if (d.cns) setT('profissional_codigo_cns', d.cns, 'CNS');
     // carga horária: não preenchida de propósito
 
     if (d.sexo === 'M') chk('profissional_sexo_id_1');
@@ -454,7 +564,7 @@
     // realmente selecionada no Saúde Simples (ex.: MÉDICO ...) para descobrir CRM,
     // COREN, CRO, CRP, CRF, CREFITO etc. Se a profissão não exige conselho, fica vazio.
     const textoCboSelecionado = okOcup || ocupBusca || d.funcaoCBO || '';
-    const orgaoClasse = mapOrgaoClasse(textoCboSelecionado);
+    const orgaoClasse = mapOrgaoClasse(textoCboSelecionado) || d.siglaConselho || '';
     if (orgaoClasse) {
       await setSelPrefixoConfirmado('profissional_orgao_classe_id', orgaoClasse, 'Órgão classe ('+orgaoClasse+')');
     } else {
@@ -489,11 +599,11 @@
         const perfil = await buscarCnesPerfil(d.cpf);
         if (perfil) {
           if (perfil.cns) setT('profissional_codigo_cns', perfil.cns, 'CNS');
-          else rel.vazio.push('CNS — não veio do CNES');
+          else if (!d.cns) rel.vazio.push('CNS — não veio do CNES');
           const dComparacao = ocupFicha.corrigido ? Object.assign({}, d, { funcaoCBO: ocupFicha.busca }) : d;
           compararCnes(dComparacao, perfil, unidadeCod, unidadeNome);
         } else {
-          rel.vazio.push('CNS — não encontrado no CNES'); avisarFallback();
+          if (!d.cns) { rel.vazio.push('CNS — não encontrado no CNES'); avisarFallback(); }
           alerta('warn', 'Profissional não encontrado no CNES pelo CPF. Use o fluxo de munícipes (botão +) para puxar do DataSUS.');
         }
       } catch (e) { rel.vazio.push('CNES — falha'); avisarFallback(); console.warn('[CNES]', e); }
@@ -1491,6 +1601,14 @@
       font:10.5px/1.45 Consolas,'Courier New',monospace;background:#1C242D;color:#d8dee6;outline:none}
     #ps_dbg::placeholder{color:#7f8b99}
   `;
+  ST.textContent += `
+    #ps-panel .ps-ou{display:flex;align-items:center;gap:8px;margin:12px 2px 7px;color:#778292;font-size:10.5px;font-weight:600}
+    #ps-panel .ps-ou::before,#ps-panel .ps-ou::after{content:'';flex:1;height:1px;background:#e0e4e9}
+    #ps_txt{width:100%;height:92px;resize:vertical;box-sizing:border-box;border:1px solid #cbd2da;border-radius:11px;padding:9px 10px;
+      font:500 11px/1.45 'Outfit','Segoe UI',Arial,sans-serif;color:#1C242D;background:#fff;outline:none}
+    #ps_txt:focus{border-color:#E70036;box-shadow:0 0 0 3px rgba(231,0,54,.08)}
+    #ps_txt::placeholder{color:#a3acb8}
+  `;
   document.head.appendChild(ST);
 
   const fab = document.createElement('button');
@@ -1505,20 +1623,22 @@
     '<div class="hd">'+
       '<div class="brand"><img class="brand-logo" src="'+OM30_LOGO+'" alt="OM30">'+
         '<div class="brand-copy"><span class="brand-kicker">OM30 · Saúde Simples</span>'+
-        '<b>Preencher Profissional</b><small>Ficha PDF · CNES · v4.26</small></div></div>'+
+        '<b>Preencher Profissional</b><small>Ficha PDF ou texto · CNES · v4.28</small></div></div>'+
       '<button class="x" id="ps-close" title="Fechar">×</button>'+
     '</div>'+
     '<div class="brand-line"></div>'+
     '<div class="bd">'+
-      '<div class="intro"><b>Ficha de cadastro</b><span>Envie a ficha preenchida para ler e completar o cadastro automaticamente.</span></div>'+
-      '<input type="file" id="ps_pdf" accept="application/pdf" style="display:none"/>'+
+      '<div class="intro"><b>Ficha de cadastro</b><span>Envie a ficha em PDF ou cole os dados em texto para completar o cadastro automaticamente.</span></div>'+
+      '<input type="file" id="ps_pdf" accept="application/pdf,.pdf,text/plain,.txt" style="display:none"/>'+
       '<label for="ps_pdf" id="ps-file">'+
         '<span class="upload-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg></span>'+
-        '<span class="upload-copy"><strong id="ps-file-title">Arraste a ficha aqui</strong><span id="ps-file-sub">ou clique para escolher o PDF</span></span>'+
-        '<span class="pdf-tag">PDF</span>'+
+        '<span class="upload-copy"><strong id="ps-file-title">Arraste a ficha aqui</strong><span id="ps-file-sub">ou clique para escolher o PDF ou .txt</span></span>'+
+        '<span class="pdf-tag">PDF · TXT</span>'+
       '</label>'+
       '<div id="ps-file-ok"><span class="ok-dot">✓</span><span id="ps-file-ok-txt">Ficha pronta para leitura</span></div>'+
-      '<div class="acts"><button id="ps_test">Conferir ficha</button>'+
+      '<div class="ps-ou"><span>ou cole os dados</span></div>'+
+      '<textarea id="ps_txt" placeholder="NOME COMPLETO: ...&#10;CPF: ...&#10;CRM-SP: ...&#10;DATA DE NASCIMENTO: ...&#10;ENDEREÇO COMPLETO COM CEP: ..."></textarea>'+
+      '<div class="acts"><button id="ps_test">Conferir dados</button>'+
       '<button id="ps_go">Ler e preencher</button></div>'+
       '<div id="ps_status"></div>'+
       '<div id="ps_alert"></div>'+
@@ -1549,7 +1669,8 @@
   }
   function definirArquivo(f){
     if (!f) return;
-    if (f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) { status('Esse arquivo não é um PDF.'); return; }
+    const ehTxt = f.type === 'text/plain' || /\.txt$/i.test(f.name);
+    if (!ehTxt && f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) { status('Esse arquivo não é PDF nem .txt.'); return; }
     const mudouArquivo = !arquivoPdf || arquivoPdf.name !== f.name || arquivoPdf.size !== f.size || arquivoPdf.lastModified !== f.lastModified;
     arquivoPdf = f;
     const dz = elx('ps-file');
@@ -1561,7 +1682,7 @@
     if (titulo) titulo.textContent = f.name;
     if (sub) sub.textContent = tamanhoArquivo(f.size) + ' · clique para trocar a ficha';
     if (ok) ok.classList.add('show');
-    if (okTxt) okTxt.textContent = 'PDF carregado e pronto para leitura';
+    if (okTxt) okTxt.textContent = (ehTxt ? 'Texto' : 'PDF') + ' carregado e pronto para leitura';
     status('');
   }
   elx('ps_pdf').addEventListener('change', e => definirArquivo(e.target.files[0]));
@@ -1608,9 +1729,19 @@
   }
 
 
-  async function ler(){ const f = arquivoPdf || elx('ps_pdf').files[0]; if(!f){status('Escolha ou arraste o PDF.');return null;}
-    alerta('', ''); status('Lendo ficha...'); const form=await lerFormulario(f); const d=montar(form);
-    elx('ps_dbg').value=JSON.stringify(d,null,1); console.log('[Preencher] dados:',d,form); return d; }
+  async function ler(){
+    const colado = (elx('ps_txt') && elx('ps_txt').value || '').trim();
+    const f = arquivoPdf || elx('ps_pdf').files[0];
+    let d;
+    if (colado || (f && (f.type === 'text/plain' || /\.txt$/i.test(f.name)))) {
+      alerta('', ''); status('Lendo texto...');
+      d = lerTexto(colado || await f.text());
+      if (!d.nome && !d.cpf) throw new Error('Não achei nome nem CPF no texto. Use uma linha por dado, no formato "NOME COMPLETO: ...".');
+    } else {
+      if(!f){status('Escolha o PDF, arraste a ficha ou cole os dados.');return null;}
+      alerta('', ''); status('Lendo ficha...'); const form=await lerFormulario(f); d=montar(form);
+    }
+    elx('ps_dbg').value=JSON.stringify(d,null,1); console.log('[Preencher] dados:',d); return d; }
   elx('ps_test').addEventListener('click', async()=>{ try{ const d=await ler();
       if(d){ const m=elx('ps_more'); if(m) m.open=true; status('Leitura OK — veja os dados abaixo.'); } }
     catch(e){ status('ERRO: '+e.message); console.error(e); } });

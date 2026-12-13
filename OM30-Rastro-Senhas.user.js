@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Rastro de Senhas
 // @namespace    https://github.com/pdrjsampaio/om30-userscripts
-// @version      1.2.2
+// @version      1.3.0
 // @description  Diagnóstico temporário da "Senha perdida": só observa o caminho de cada senha (Senha Simples, senha guardada no navegador, cargas de página, abas novas) e envia ao Cloudflare. Não altera nada. Fica ligado até ser desativado no Tampermonkey (ATIVO_ATE vazio).
 // @author       OM30
 // @match        https://guaruja.saudesimples.net/*
@@ -22,12 +22,13 @@
 // de senha, nomes de guichê/local/profissional e textos curtos de erro do Senha Simples.
 (() => {
   'use strict';
-  const VERSAO = '1.2.2';
+  const VERSAO = '1.3.0';
   // Até quando o rastro fica ligado (horário de Brasília). Vazio = sem data: fica ligado até ser desativado no
   // Tampermonkey (1.2.1, pedido do dono em 27/11). Com data, depois dela o script não instala nada.
   const ATIVO_ATE = '';
   // Endereço do Worker: trocar <conta> pelo subdomínio workers.dev da conta Cloudflare.
-  const API = 'https://om30-rastro.om30-pedro.workers.dev';
+  // 1.3.0: conta Cloudflare própria do Rastro (grátis), separada das ferramentas do atendimento.
+  const API = 'https://om30-rastro.om30r.workers.dev';
   // Chave de envio: o MESMO texto gravado no secret CLIENT_KEY do Worker. Enquanto estiver com o
   // valor de exemplo (ou o API com <conta>), os eventos ficam só na fila local e nada é enviado.
   const CHAVE = 'xGVd2RRY51MvVzFCcx1brrpw4zMd9N8m';
@@ -42,7 +43,8 @@
     PC: 'om30-rastro-pc', FILA: 'om30-rastro-fila', TRAVA: 'om30-rastro-envio', CTX: 'om30-rastro-ctx',
     ABA: 'om30-rastro-aba', VINC: 'om30-rastro-vinculos', RECUP: 'om30-rastro-recuperar',
   };
-  const MAX_FILA = 500, MAX_LOTE = 200, MAX_BYTES = 56000, CICLO_MS = 10000, RESUMO_RECUP_MS = 5 * 60 * 1000;
+  const MAX_FILA = 500, MAX_LOTE = 200, MAX_BYTES = 56000, CICLO_MS = 60000,   // 1.3.0: envia de 1 em 1 min (antes 10 s) — cabe no plano grátis
+    RESUMO_RECUP_MS = 5 * 60 * 1000;
   const ID_OK = /^\d{1,14}$/, TIPO_OK = /^[A-Z][A-Za-z]{2,40}$/;
 
   // ---------- originais (capturados em document-start, antes de qualquer outro script) ----------
@@ -684,16 +686,21 @@
   const AVISO_FLUXO = /encaminh|finaliz|conclu[ií]|retorn|destino|fila d|enviad[oa] para|direcionad|sala d|raio|alta|ausent|devolvid|cancelad/i;
   // 1.2.1: TODA janela/aviso (pop-up) é gravada — com o DONO: "sistema" ou o script OM30 que a abriu.
   // Texto de página comum (fora de janela) só entra se for erro de senha.
+  // 1.3.0: textos fixos da tela que não são aviso (cabeçalho de tabela vazia, barra de local/sala). Eram ~1/3
+  // de todos os eventos e não dizem nada sobre a senha.
+  const NAO_E_AVISO = /^(Chegada \/ espera\b|Nenhum registro encontrado|Local de atendimento:|Sala de atendimento:)/i;
+  const REPETE_AVISO_MS = 10 * 60 * 1000;   // o mesmo aviso nesta aba conta 1 vez a cada 10 min (erro: 10 s)
   function registrarMensagem(origem, texto, ehAviso, dono) {
     const t = limpo(texto);
     if (!t || t.length > 600) return;
+    if (NAO_E_AVISO.test(t)) return;
     const erro = ERRO_SENHA.test(t);
     if (!erro && !ehAviso) return;
     const msg = txt(semNomes(t), 300);
     const agora = Date.now();
-    if (vistosTela.get(msg) > agora - 10000) return;   // o mesmo aviso repetido em 10 s conta uma vez
+    if (vistosTela.get(msg) > agora - (erro ? 10000 : REPETE_AVISO_MS)) return;   // repetido: conta uma vez
     vistosTela.set(msg, agora);
-    if (vistosTela.size > 50) vistosTela.delete(vistosTela.keys().next().value);
+    if (vistosTela.size > 200) vistosTela.delete(vistosTela.keys().next().value);
     const det = 'de=' + (dono || 'sistema') + ' ; onde=' + origem + (ultimoClique && agora - ultimoClique.t < 15000 ? ' ; clique=' + ultimoClique.rotulo + ' (' + (agora - ultimoClique.t) + 'ms antes)' : '');
     if (erro) evento('MENSAGEM_TELA', { erro: msg, detalhe: txt(det, 400) });
     else evento('AVISO_TELA', { detalhe: txt('texto=' + msg + ' ; ' + det, 400) });
@@ -883,7 +890,9 @@
     enviando = true;
     try {
       const st = await postar(lote, saida);
-      if (saida) return;   // na saída não dá para esperar: o Worker ignora repetidos (uid)
+      // 1.3.0: na saída não dá para esperar a resposta; tira o lote da fila já (o Worker não guarda índice de uid,
+      // então reenviar duplicaria a linha). Risco: perder esse lote se a página fechar antes do envio sair.
+      if (saida) { removerDaFila(lote.map(e => e.uid)); return; }
       if (st >= 200 && st < 300) {
         removerDaFila(lote.map(e => e.uid));
         gravar(LS, K.TRAVA, JSON.stringify({ aba: '', ate: 0, prox: 0, falhas: 0 }));

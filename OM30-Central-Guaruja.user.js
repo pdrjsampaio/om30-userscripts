@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Central Guarujá (GLPI)
 // @namespace    om30
-// @version      0.5.1
+// @version      0.5.2
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Central-Guaruja.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Central-Guaruja.user.js
 // @description  GLPI já modificado para a operação Guarujá: Fila na página inicial, tempo parado na lista, respostas prontas e WhatsApp/Teams no chamado
@@ -5210,7 +5210,7 @@ CG.chamado = CG.chamado || {};
   C.CORES = { vermelho: '#d63939', ambar: '#f59f00', verde: '#2fb344', neutro: '#667382' };
 
   C.estilos = [
-    '.cg-faixa{position:sticky;top:0;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 8px;padding:8px 12px;background:#fff;border:1px solid #e6e7e9;border-radius:8px;font-size:13px;color:#1d273b}',
+    '.cg-faixa{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0 0 8px;padding:8px 12px;background:#fff;border:1px solid #e6e7e9;border-radius:8px;font-size:13px;color:#1d273b}',
     '.cg-faixa.cg-oculta{display:none}',
     '.cg-fx-tempo{flex:none;padding:2px 9px;border-radius:6px;font-size:13px;font-weight:600;line-height:1.5;white-space:nowrap;cursor:help;background:#eceef0;color:' + C.CORES.neutro + '}',
     '.cg-fx-vermelho{background:#fbe9e9;color:' + C.CORES.vermelho + '}',

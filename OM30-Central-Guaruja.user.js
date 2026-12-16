@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Central Guarujá (GLPI)
 // @namespace    om30
-// @version      0.5.0
+// @version      0.5.1
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Central-Guaruja.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Central-Guaruja.user.js
 // @description  GLPI já modificado para a operação Guarujá: Fila na página inicial, tempo parado na lista, respostas prontas e WhatsApp/Teams no chamado
@@ -2055,22 +2055,33 @@ CG.respostas = CG.respostas || {};
 
   const ABRE_RESPOSTA = '.answer-action[data-bs-target="#new-ITILFollowup-block"]';
 
-  // Escolhe o bloco certo (solução aberta, senão resposta), abre "Responder" se preciso
-  // (único clique no GLPI; só expande o formulário), espera o TinyMCE e insere.
+  // Escolhe onde a resposta entra, na ordem: bloco já aberto (Solução, Tarefa, Responder), formulário
+  // de "Aprovação da solução" (chamado solucionado: Comentários + Aprovar/Recusar) e, por último,
+  // Responder (abre o bloco; único clique no GLPI, só expande o formulário).
+  R.escolherCampo = function (doc) {
+    const d = doc || document;
+    const aberto = (id) => {
+      const b = d.getElementById(id);
+      return b && (b.classList.contains('show') || b.classList.contains('collapsing')) ? b : null;
+    };
+    const ja = aberto('new-ITILSolution-block') || aberto('new-TicketTask-block') || aberto('new-ITILFollowup-block');
+    if (ja) return { bloco: ja, abrir: null };
+    const aprovacao = Array.from(d.querySelectorAll('form')).find(
+      (fm) =>
+        fm.querySelector('textarea[name="content"]') &&
+        Array.from(fm.querySelectorAll('button')).some((b) => ['add_close', 'add_reopen'].includes(b.getAttribute('name')))
+    );
+    if (aprovacao) return { bloco: aprovacao, abrir: null };
+    const fup = d.getElementById('new-ITILFollowup-block');
+    if (fup) return { bloco: fup, abrir: d.querySelector(ABRE_RESPOSTA) };
+    return null;
+  };
+
   R.inserirNoChamado = async function (texto) {
-    const sol = document.getElementById('new-ITILSolution-block');
-    const fup = document.getElementById('new-ITILFollowup-block');
-    let bloco = null;
-    if (sol && sol.classList.contains('show')) {
-      bloco = sol;
-    } else if (fup) {
-      bloco = fup;
-      if (!fup.classList.contains('show') && !fup.classList.contains('collapsing')) {
-        const abrir = document.querySelector(ABRE_RESPOSTA);
-        if (abrir) abrir.click();
-      }
-    }
-    if (!bloco) return null;
+    const alvo = R.escolherCampo(document);
+    if (!alvo) return null;
+    if (alvo.abrir) alvo.abrir.click();
+    const bloco = alvo.bloco;
     const T0 = Date.now();
     let ta = null;
     while (Date.now() - T0 <= 3000) {

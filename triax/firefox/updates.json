@@ -1,0 +1,13 @@
+{
+  "addons": {
+    "triax@ferramentas-saude": {
+      "updates": [
+        {
+          "version": "2026.12.18.2",
+          "update_link": "https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/triax/firefox/triax-firefox-2026.12.18.2.xpi",
+          "update_hash": "sha256:18e5563c941344118882c3cbc7d7f5f6b286517ad2efe419227f02bd93756079"
+        }
+      ]
+    }
+  }
+}

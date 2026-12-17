@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Central Guarujá (GLPI)
 // @namespace    om30
-// @version      0.5.2
+// @version      0.6.0
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Central-Guaruja.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Central-Guaruja.user.js
 // @description  GLPI já modificado para a operação Guarujá: Fila na página inicial, tempo parado na lista, respostas prontas e WhatsApp/Teams no chamado
@@ -4733,7 +4733,7 @@ CG.central.estilos = `
 // ===== lista.js =====
 // lista.js — lista de chamados nativa do GLPI (/front/ticket.php) já modificada (ver docs/SPEC.md, "lista.js").
 // Só define; quem liga é main.js (CG.lista.iniciar()). Nada daqui grava no GLPI, nem clica em nada dele.
-// Texto de chamado fica só na memória da página. Storage: apenas a preferência do filtro.
+// Texto de chamado fica só na memória da página. Nada vai para o storage.
 
 CG.lista = {};
 
@@ -4758,18 +4758,9 @@ CG.lista.estilos = `
 .cg-esp-bt:hover{background:rgba(102,115,130,.12)}
 .cg-esp-wa{color:#2fb344}
 .cg-esp-tm{color:#5b5fc7}
-.cg-filtro{display:inline-flex;align-items:center;margin-left:12px;border:1px solid var(--tblr-border-color,#dadfe5);border-radius:4px;overflow:hidden;vertical-align:middle}
-.cg-filtro-bt{display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:0;border-right:1px solid var(--tblr-border-color,#dadfe5);background:transparent;color:#667382;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}
-.cg-filtro-bt:last-child{border-right:0}
-.cg-filtro-bt:hover{background:rgba(102,115,130,.08)}
-.cg-filtro-bt.cg-ativa{background:rgba(32,107,196,.1);color:var(--tblr-primary,#206bc4);font-weight:600}
-.cg-filtro-n{font-weight:600;font-variant-numeric:tabular-nums}
 `;
 
 (function () {
-  const PREF_FILTRO = 'cg.pref.listaFiltro';
-  const FILTROS = ['todos', 'chamados', 'tarefas'];
-  const ROTULOS = { todos: 'Todos', chamados: 'Chamados', tarefas: 'Tarefas' };
   const DEBOUNCE_MS = 60;
   const NIVEIS = ['vermelho', 'ambar', 'verde', 'neutro'];
 
@@ -4781,8 +4772,6 @@ CG.lista.estilos = `
     regs: [], // {tr, td, primeira, it, tipo} das linhas da tabela atual
     lidos: new Map(), // 'id|mod' -> {tl, em}: linhas do tempo já lidas nesta página (só memória)
     leituras: new Set(),
-    filtro: 'todos',
-    ui: null,
     obs: null,
     timer: null,
     debounce: null,
@@ -4996,83 +4985,6 @@ CG.lista.estilos = `
     renderCelula(reg, new Date());
   }
 
-  // ---------- filtro Todos / Chamados / Tarefas ----------
-  function lerPref() {
-    const v = CG.store.get(PREF_FILTRO, 'todos');
-    S.filtro = FILTROS.includes(v) ? v : 'todos';
-  }
-
-  function contagem() {
-    const c = { todos: S.regs.length, chamados: 0, tarefas: 0 };
-    for (const r of S.regs) {
-      if (r.tipo === 'tarefa') c.tarefas++;
-      else c.chamados++;
-    }
-    return c;
-  }
-
-  const filtroEfetivo = (c) => (c.tarefas > 0 ? S.filtro : 'todos');
-
-  function aplicarFiltro() {
-    const f = filtroEfetivo(contagem());
-    for (const r of S.regs) {
-      const mostra = f === 'todos' || (f === 'tarefas' ? r.tipo === 'tarefa' : r.tipo !== 'tarefa');
-      r.tr.style.display = mostra ? '' : 'none';
-    }
-  }
-
-  function escolherFiltro(k) {
-    if (!FILTROS.includes(k)) return;
-    S.filtro = k;
-    CG.store.set(PREF_FILTRO, k);
-    aplicarFiltro();
-    atualizarFiltro();
-  }
-
-  function cabecalhoDoCard(tabela) {
-    const card = tabela.closest('.card') || tabela.closest('form');
-    return (card && card.querySelector('.card-header.search-header')) || document.querySelector('.card-header.search-header');
-  }
-
-  function montarFiltro(header) {
-    const bts = {};
-    const raiz = CG.h(
-      'div',
-      { class: 'cg-filtro', role: 'group', 'aria-label': 'Mostrar' },
-      FILTROS.map((k) => {
-        const n = CG.h('span', { class: 'cg-filtro-n' }, '0');
-        const bt = CG.h('button', { type: 'button', class: 'cg-filtro-bt', 'aria-pressed': 'false', onclick: () => escolherFiltro(k) }, ROTULOS[k], n);
-        bts[k] = { bt, n };
-        return bt;
-      })
-    );
-    (header.querySelector('.search-controls') || header).appendChild(raiz); // ao lado de "Ações": no fim do cabeçalho some da tela quando a tabela é larga
-    S.ui = { raiz, header, bts };
-  }
-
-  function atualizarFiltro() {
-    const c = contagem();
-    const header = S.tabela && cabecalhoDoCard(S.tabela);
-    if (!header || !c.tarefas) {
-      if (S.ui) {
-        S.ui.raiz.remove();
-        S.ui = null;
-      }
-      return;
-    }
-    if (!S.ui || !S.ui.raiz.isConnected || S.ui.header !== header) {
-      if (S.ui) S.ui.raiz.remove();
-      montarFiltro(header);
-    }
-    const f = filtroEfetivo(c);
-    for (const k of FILTROS) {
-      const b = S.ui.bts[k];
-      b.n.textContent = String(c[k]);
-      b.bt.className = 'cg-filtro-bt' + (f === k ? ' cg-ativa' : '');
-      b.bt.setAttribute('aria-pressed', f === k ? 'true' : 'false');
-    }
-  }
-
   // ---------- varredura ----------
   function achaTabela() {
     for (const t of Array.from(document.querySelectorAll('table.search-results'))) {
@@ -5081,7 +4993,7 @@ CG.lista.estilos = `
     return null;
   }
 
-  // Prepara a tabela (coluna, células, filtro) e dispara as leituras que faltam.
+  // Prepara a tabela (coluna e células) e dispara as leituras que faltam.
   // Idempotente. Devolve uma promessa que termina quando as leituras em andamento terminam.
   function aplicar() {
     const tabela = achaTabela();
@@ -5126,8 +5038,6 @@ CG.lista.estilos = `
       renderCelula(reg, agora);
     }
 
-    atualizarFiltro();
-    aplicarFiltro();
 
     if (novos.length) {
       const ger = S.ger;
@@ -5153,7 +5063,7 @@ CG.lista.estilos = `
 
   function aoMudar(registros) {
     const lista = Array.from(registros || []);
-    if (lista.length && lista.every((r) => r && r.target && r.target.closest && r.target.closest('.cg-cel-espera, .cg-filtro'))) return;
+    if (lista.length && lista.every((r) => r && r.target && r.target.closest && r.target.closest('.cg-cel-espera'))) return;
     clearTimeout(S.debounce);
     S.debounce = setTimeout(() => {
       S.debounce = null;
@@ -5166,7 +5076,6 @@ CG.lista.estilos = `
     if (!/\/front\/ticket\.php\/?$/.test(String(location.pathname))) return false;
     if (S.ativo) return !!S.tabela;
     S.ativo = true;
-    lerPref();
     // O GLPI troca a tabela por AJAX (paginar, ordenar, filtrar): observa a página e reaplica.
     if (typeof MutationObserver === 'function' && document.body) {
       S.obs = new MutationObserver(aoMudar);
@@ -5191,6 +5100,254 @@ CG.lista.estilos = `
 
   CG.lista.aplicar = aplicar;
   CG.lista.recalcular = recalcular;
+})();
+
+// ===== regras.js =====
+// regras.js — filtros rápidos da lista de chamados (/front/ticket.php): Mostrar, Status, Pessoa (ver docs/SPEC.md, "regras.js").
+// Só define; quem liga é main.js (CG.regras.iniciar()). Um clique monta a busca do GLPI e abre a lista com ela,
+// como se a pessoa tivesse mexido nas regras na mão. Critérios que a barra não conhece ficam como estão.
+// Nada grava em chamado, nada vai para o storage.
+
+CG.regras = {};
+
+CG.regras.STATUS = [
+  { v: 'notold', rot: 'Não solucionado' },
+  { v: '2', rot: 'Em atendimento' },
+  { v: '4', rot: 'Pendente' },
+  { v: '1', rot: 'Novo' },
+  { v: '5', rot: 'Solucionado' },
+  { v: 'all', rot: 'Todos' },
+];
+CG.regras.VER = [
+  { v: 'tudo', rot: 'Tudo' },
+  { v: 'chamados', rot: 'Chamados Guarujá' },
+  { v: 'tarefas', rot: 'Tarefas Guarujá' },
+];
+CG.regras.PESSOA = [
+  { v: 'tecnico', rot: 'Técnico', campo: '5' },
+  { v: 'requerente', rot: 'Requerente', campo: '4' },
+];
+
+CG.regras.estilos = `
+.cg-regras{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;margin:0 0 12px;padding:10px 14px;background:#fff;border:1px solid var(--tblr-border-color,#e6e7e9);border-radius:8px}
+.cg-rg{display:inline-flex;align-items:center;gap:8px}
+.cg-rg-rot{font-size:11px;font-weight:600;color:#667382;text-transform:uppercase;letter-spacing:.03em}
+.cg-rg-seg{display:inline-flex;align-items:center;border:1px solid var(--tblr-border-color,#dadfe5);border-radius:4px;overflow:hidden}
+.cg-rg-bt{display:inline-flex;align-items:center;height:28px;padding:0 10px;border:0;border-right:1px solid var(--tblr-border-color,#dadfe5);background:transparent;color:#667382;font-size:12px;font-weight:500;cursor:pointer;white-space:nowrap}
+.cg-rg-bt:last-child{border-right:0}
+.cg-rg-bt:hover{background:rgba(102,115,130,.08)}
+.cg-rg-bt.cg-ativa{background:rgba(32,107,196,.1);color:var(--tblr-primary,#206bc4);font-weight:600}
+.cg-rg-sel,.cg-rg-nome{height:28px;border:1px solid var(--tblr-border-color,#dadfe5);border-radius:4px;background:#fff;color:#1d273b;font-size:12px}
+.cg-rg-sel{padding:0 6px}
+.cg-rg-nome{width:170px;padding:0 8px}
+.cg-rg-nome.cg-ativa{border-color:var(--tblr-primary,#206bc4);background:rgba(32,107,196,.06)}
+.cg-rg-limpar{height:28px;margin-left:auto;padding:0 6px;border:0;background:transparent;color:#667382;font-size:12px;cursor:pointer}
+.cg-rg-limpar:hover{color:var(--tblr-primary,#206bc4);text-decoration:underline}
+`;
+
+(function () {
+  const R = CG.regras;
+  const CHAVE = /^criteria\[(\d+)\](.*)$/;
+  const igual = (a, b) => CG.norm(a) === CG.norm(b);
+
+  // Pares [nome, valor] da busca → {grupos: [{rest: [[sufixo, valor]], c: {link, field, searchtype, value}}], outros}.
+  R.separar = function (pares) {
+    const grupos = new Map();
+    const outros = [];
+    for (const [k, v] of pares || []) {
+      const m = CHAVE.exec(k);
+      if (!m) {
+        outros.push([k, v]);
+        continue;
+      }
+      if (!grupos.has(m[1])) grupos.set(m[1], { rest: [], c: {} });
+      const g = grupos.get(m[1]);
+      g.rest.push([m[2], v]);
+      const s = /^\[(link|field|searchtype|value)\]$/.exec(m[2]);
+      if (s) g.c[s[1]] = String(v);
+      else g.complexo = true; // grupo aninhado, meta-critério etc.: nunca é da barra
+    }
+    const lista = Array.from(grupos.entries())
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([, g]) => g);
+    return { grupos: lista, outros };
+  };
+
+  // Que regra da barra este critério é (ou null se não for nenhuma).
+  R.tipoDe = function (g, i) {
+    if (g.complexo) return null;
+    const c = g.c;
+    const f = String(c.field || '');
+    const st = c.searchtype || '';
+    const link = (c.link || 'AND').toUpperCase();
+    if (f === '12' && st === 'equals' && link !== 'AND NOT') return 'status'; // todo status (E/OU) é trocado por um só
+    if (i > 0 && link !== 'AND') return null;
+    if (f === '80' && st === 'equals' && String(c.value) === String(CG.cfg.ENT_GUARUJA)) return 'chamados';
+    if (f === '80' && st === 'under' && String(c.value) === String(CG.cfg.ENT_PRODUTOS)) return 'tarefas-ent';
+    if (f === '1' && st === 'contains' && igual(c.value, CG.cfg.TAG_TAREFA)) return 'tarefas';
+    const p = R.PESSOA.find((x) => x.campo === f);
+    if (p && (st === 'contains' || (st === 'equals' && c.value === 'myself'))) return 'pessoa';
+    return null;
+  };
+
+  // Estado da barra a partir dos pares da busca atual.
+  R.estado = function (pares) {
+    const { grupos } = R.separar(pares);
+    const e = { ver: 'tudo', status: null, pessoa: null };
+    let nStatus = 0;
+    grupos.forEach((g, i) => {
+      const t = R.tipoDe(g, i);
+      if (t === 'status') {
+        nStatus++;
+        e.status = g.c.value;
+      } else if (t === 'chamados') e.ver = 'chamados';
+      else if (t === 'tarefas') e.ver = 'tarefas';
+      else if (t === 'pessoa' && !e.pessoa) {
+        const p = R.PESSOA.find((x) => x.campo === String(g.c.field));
+        e.pessoa = { quem: p.v, valor: g.c.value };
+      }
+    });
+    if (nStatus !== 1 || !R.STATUS.some((s) => s.v === e.status)) e.status = null;
+    if (e.status == null && nStatus === 0) e.status = 'all'; // sem critério de status o GLPI mostra todos
+    return e;
+  };
+
+  // Nova lista de pares: tira as regras da barra, põe as do estado `e`, mantém o resto e renumera.
+  R.montar = function (pares, e) {
+    const { grupos, outros } = R.separar(pares);
+    const ficam = grupos.filter((g, i) => R.tipoDe(g, i) == null).map((g) => g.rest);
+    const novos = [];
+    const crit = (field, searchtype, value) => [
+      ['[link]', 'AND'],
+      ['[field]', String(field)],
+      ['[searchtype]', searchtype],
+      ['[value]', String(value)],
+    ];
+    if (e.ver === 'chamados') novos.push(crit(80, 'equals', CG.cfg.ENT_GUARUJA));
+    if (e.ver === 'tarefas') {
+      novos.push(crit(80, 'under', CG.cfg.ENT_PRODUTOS));
+      novos.push(crit(1, 'contains', CG.cfg.TAG_TAREFA));
+    }
+    if (e.status && e.status !== 'all') novos.push(crit(12, 'equals', e.status));
+    if (e.pessoa && String(e.pessoa.valor || '').trim()) {
+      const p = R.PESSOA.find((x) => x.v === e.pessoa.quem) || R.PESSOA[0];
+      const valor = String(e.pessoa.valor).trim();
+      novos.push(valor === 'myself' ? crit(p.campo, 'equals', 'myself') : crit(p.campo, 'contains', valor));
+    }
+    const saida = [];
+    ficam.concat(novos).forEach((rest, i) => rest.forEach(([suf, v]) => saida.push([`criteria[${i}]${suf}`, v])));
+    return saida.concat(outros);
+  };
+
+  R.url = function (pares) {
+    const q = new URLSearchParams();
+    for (const [k, v] of pares) q.append(k, v);
+    q.append('reset', 'reset');
+    return '/front/ticket.php?' + q.toString();
+  };
+
+  // ---------- página ----------
+  // Pares do formulário de busca da página (+ ordenação da tabela), sem token, página e reset.
+  function lerPares(form) {
+    let campos = [];
+    if (typeof FormData === 'function' && typeof HTMLFormElement === 'function' && form instanceof HTMLFormElement) {
+      campos = Array.from(new FormData(form).entries());
+    } else {
+      for (const el of Array.from(form.querySelectorAll('input[name], select[name]'))) {
+        const tipo = (el.getAttribute('type') || '').toLowerCase();
+        if (['button', 'submit', 'reset', 'file'].includes(tipo)) continue;
+        if ((tipo === 'checkbox' || tipo === 'radio') && !el.hasAttribute('checked')) continue;
+        const v = el.value != null ? el.value : el.getAttribute('value');
+        campos.push([el.getAttribute('name'), String(v == null ? '' : v)]);
+      }
+    }
+    const ordens = [];
+    document.querySelectorAll('th[data-searchopt-id][data-sort-order]').forEach((th) => {
+      const v = (th.getAttribute('data-sort-order') || '').toUpperCase();
+      if (v === 'ASC' || v === 'DESC') ordens.push([th.getAttribute('data-searchopt-id'), v]);
+    });
+    return CG.glpi._montarEstado(campos, ordens);
+  }
+
+  R._ir = function (url) {
+    location.href = url;
+  };
+
+  function segmento(opcoes, ativo, aoEscolher) {
+    return CG.h(
+      'div',
+      { class: 'cg-rg-seg', role: 'group' },
+      opcoes.map((o) =>
+        CG.h(
+          'button',
+          { type: 'button', class: 'cg-rg-bt' + (o.v === ativo ? ' cg-ativa' : ''), 'aria-pressed': o.v === ativo ? 'true' : 'false', onclick: () => aoEscolher(o.v) },
+          o.rot
+        )
+      )
+    );
+  }
+
+  const grupo = (rot, ...filhos) => CG.h('div', { class: 'cg-rg' }, CG.h('span', { class: 'cg-rg-rot' }, rot), filhos);
+
+  R.montarBarra = function (form) {
+    const pares = lerPares(form);
+    const e = R.estado(pares);
+    const ir = (mud) => R._ir(R.url(R.montar(pares, Object.assign({}, e, mud))));
+
+    const pessoaQuem = (e.pessoa && e.pessoa.quem) || 'tecnico';
+    const valorNome = e.pessoa && e.pessoa.valor !== 'myself' ? e.pessoa.valor : '';
+    const sel = CG.h(
+      'select',
+      { class: 'cg-rg-sel', 'aria-label': 'Quem' },
+      R.PESSOA.map((p) => CG.h('option', { value: p.v, selected: p.v === pessoaQuem }, p.rot))
+    );
+    const nome = CG.h('input', {
+      type: 'search',
+      class: 'cg-rg-nome' + (valorNome ? ' cg-ativa' : ''),
+      placeholder: 'Nome',
+      value: valorNome,
+      'aria-label': 'Nome',
+    });
+    const aplicarNome = () => {
+      const v = String(nome.value || '').trim();
+      ir({ pessoa: v ? { quem: sel.value || 'tecnico', valor: v } : null });
+    };
+    nome.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        aplicarNome();
+      }
+    });
+    sel.addEventListener('change', () => {
+      if (String(nome.value || '').trim()) aplicarNome();
+    });
+    const meus = e.pessoa && e.pessoa.valor === 'myself' && e.pessoa.quem === 'tecnico';
+
+    const barra = CG.h(
+      'div',
+      { class: 'cg-regras', role: 'toolbar', 'aria-label': 'Filtros' },
+      grupo('Mostrar', segmento(R.VER, e.ver, (v) => ir({ ver: v }))),
+      grupo('Status', segmento(R.STATUS, e.status, (v) => ir({ status: v }))),
+      grupo(
+        'Pessoa',
+        sel,
+        nome,
+        segmento([{ v: 'meus', rot: 'Meus' }], meus ? 'meus' : null, () => ir({ pessoa: meus ? null : { quem: 'tecnico', valor: 'myself' } }))
+      ),
+      CG.h('button', { type: 'button', class: 'cg-rg-limpar', onclick: () => ir({ ver: 'tudo', status: 'notold', pessoa: null }) }, 'Limpar')
+    );
+    return barra;
+  };
+
+  R.iniciar = function () {
+    if (!/\/front\/ticket\.php\/?$/.test(String(location.pathname))) return false;
+    if (document.querySelector('.cg-regras')) return true;
+    const form = document.querySelector('form[name="searchformticket"]');
+    if (!form || !form.parentNode) return false;
+    CG.css(R.estilos);
+    form.parentNode.insertBefore(R.montarBarra(form), form);
+    return true;
+  };
 })();
 
 // ===== chamado.js =====
@@ -5648,7 +5805,10 @@ CG.chamado = CG.chamado || {};
 
   const p = location.pathname;
   if (/\/front\/central\.php$/.test(p)) ligar(() => CG.central.iniciarNaHome());
-  if (/\/front\/ticket\.php$/.test(p)) ligar(() => CG.lista.iniciar());
+  if (/\/front\/ticket\.php$/.test(p)) {
+    ligar(() => CG.regras.iniciar());
+    ligar(() => CG.lista.iniciar());
+  }
   if (/\/front\/ticket\.form\.php$/.test(p)) {
     ligar(() => CG.chamado.iniciar());
     ligar(() => CG.respostas.iniciar());

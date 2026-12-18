@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Rastro de Senhas
 // @namespace    https://github.com/pdrjsampaio/om30-userscripts
-// @version      1.3.0
+// @version      1.3.1
 // @description  Diagnóstico temporário da "Senha perdida": só observa o caminho de cada senha (Senha Simples, senha guardada no navegador, cargas de página, abas novas) e envia ao Cloudflare. Não altera nada. Fica ligado até ser desativado no Tampermonkey (ATIVO_ATE vazio).
 // @author       OM30
 // @match        https://guaruja.saudesimples.net/*
@@ -103,8 +103,8 @@
   const ctx = { profissional: txt(ctxSalvo.profissional, 120), unidade: txt(ctxSalvo.unidade, 120) };
   function atualizarCtx() {
     try {
-      const a = document.querySelector('#header-bar a.navbar-avatar, a.navbar-avatar');
-      const u = document.querySelector('a[href*="trocar_unidade_saude"]');
+      const a = (document.querySelector('.navbar-avatar-button .user-name-text') || document.querySelector('#header-bar a.navbar-avatar, a.navbar-avatar'));
+      const u = (document.querySelector('.select-unidade-header-trigger .selected-text') || document.querySelector('a[href*="trocar_unidade_saude"]'));
       const p = a ? txt(a.textContent, 120) : '', un = u ? txt(norm(u.textContent), 120) : '';
       let mudou = false;
       if (p && p !== ctx.profissional) { ctx.profissional = p; mudou = true; }

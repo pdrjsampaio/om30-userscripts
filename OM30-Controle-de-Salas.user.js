@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Controle de Salas
 // @namespace    om30-guaruja
-// @version      3.1.25
+// @version      3.1.26
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Controle-de-Salas.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Controle-de-Salas.user.js
 // @description  Controle de Salas OM30: fila, histórico, risco, dados do munícipe, medicação, alergia, cancelamento, pendências e presença Cloudflare.
@@ -148,7 +148,7 @@
         const codigoDono = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return 'u' + (h >>> 0).toString(36); };
         const donoAtual = () => {   // '' enquanto o cabeçalho não existe (início da carga) ou em tela sem cabeçalho
             try {
-                const a = document.querySelector('#header-bar a.navbar-avatar, a.navbar-avatar');
+                const a = (document.querySelector('.navbar-avatar-button .user-name-text') || document.querySelector('#header-bar a.navbar-avatar, a.navbar-avatar'));
                 const nome = a ? Array.from(a.childNodes).filter(n => n.nodeType === 3).map(n => n.nodeValue).join(' ').replace(/\s+/g, ' ').trim().toUpperCase() : '';
                 return nome ? codigoDono(nome) : '';
             } catch (_) { return ''; }
@@ -10066,8 +10066,8 @@
   // Raio-X mantém a chave antiga (o que já foi enviado não é relido à toa).
   const chaveDe = (sala, unidade, id) => sala === 'raio_x' ? `${norm(unidade)}|${id}` : `${sala}|${norm(unidade)}|${id}`;
 
-  const unidadeLogada = () => clean(document.querySelector('a[href*="trocar_unidade_saude"]')?.textContent);
-  const usuarioLogado = () => clean(document.querySelector('a.navbar-avatar')?.textContent);
+  const unidadeLogada = () => clean((document.querySelector('.select-unidade-header-trigger .selected-text') || document.querySelector('a[href*="trocar_unidade_saude"]'))?.textContent);
+  const usuarioLogado = () => clean((document.querySelector('.navbar-avatar-button .user-name-text') || document.querySelector('#header-bar a.navbar-avatar, a.navbar-avatar'))?.textContent);
 
   async function lerJson(url) {
     const r = await fetch(url, { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json, text/plain, */*', 'X-Requested-With': 'XMLHttpRequest' } });

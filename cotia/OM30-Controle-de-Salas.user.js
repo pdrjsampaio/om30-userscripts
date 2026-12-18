@@ -3,7 +3,7 @@
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Controle-de-Salas.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Controle-de-Salas.user.js
 // @namespace    om30-cotia
-// @version      3.1.25-cotia.1
+// @version      3.1.25-cotia.2
 // @description  Controle de Salas OM30: fila, histórico, risco, dados do munícipe, medicação, alergia, cancelamento, pendências e presença Cloudflare.
 // @author       Pedro Sampaio
 // @match        https://cotia.saudesimples.net/*
@@ -20,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
   const URL_SCRIPT = "https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Controle-de-Salas.user.js";
-  const INSTALADA = "3.1.25-cotia.1";
+  const INSTALADA = "3.1.25-cotia.2";
   const CHAVE = 'om30-cotia:ver:' + "OM30-Controle-de-Salas.user.js";
   const HORA = 3600000;
   const mostrar = (nova) => {
@@ -1532,7 +1532,7 @@
     function csTextoUsuarioValido(valor){
         const t=String(valor||'').replace(/\s+/g,' ').trim();
         if(t.length<5||t.length>100)return '';
-        if(/Minha Conta|Sair|Logout|Entrar|Menu|Notifica[cç][aã]o|Configura[cç][oõ]es/i.test(t))return '';
+        if(/Minha Conta|Sair|Logout|Entrar|Menu|Notifica[cç]|Configura[cç][oõ]es/i.test(t))return '';
         if(/^\d+$/.test(t))return '';
         return t;
     }
@@ -1556,6 +1556,7 @@
         }
 
         const seletores=[
+            '.user-name-text',
             '.navbar .dropdown-toggle',
             '.navbar-nav .dropdown-toggle',
             '.user-menu .dropdown-toggle',
@@ -11252,3 +11253,139 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
 })();
 // ===== FIM OM30 COLETA ÚNICA =====
+
+// ===== v3.1.25-cotia.2: MEDICAÇÃO — anotação da enfermagem não se perde ao sair =====
+// Na tela de aplicação (Sala de Medicação), o que a enfermagem escreve em "Anotações da Enfermagem"
+// é guardado enquanto digita (na nuvem de Cotia, criptografado, por 24 h). Se a pessoa sair sem finalizar
+// (ex.: "aguardar 1 hora para retorno"), a anotação aparece na fila, embaixo do nome do paciente, e quem
+// abrir o paciente depois vê a anotação no topo; ela já volta escrita no campo do medicamento. DEMONSTRAÇÃO: só no homolog até a aprovação.
+(() => {
+  'use strict';
+  if (!/^(v3)?cotia(homolog)?\.saudesimples\.net$/.test(location.hostname)) return;
+  const NA_FILA = /^\/aplicacoes_medicamentos\/?$/.test(location.pathname);
+  if (!NA_FILA && !/^\/aplicacoes_medicamentos\/(?:new|create)\/?$/.test(location.pathname)) return;
+  const API = 'https://om30-fluxo-controle-salas.om30-cotia.workers.dev';
+  const CHAVE = 'DTHG6g1Yndl-tAo9BqJLaJY13TlrcszE';
+  const sem = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim().toUpperCase();
+  const encId = () => new URLSearchParams(location.search).get('encaminhamento_medicacao_id')
+    || (document.querySelector('input[name$="[encaminhamento_medicacao_id]"],input[name="encaminhamento_medicacao_id"]') || {}).value || '';
+  const autor = () => {
+    const n = String((document.querySelector('.user-name-text') || {}).textContent || '').replace(/\s+/g, ' ').trim();
+    if (n.length >= 5 && !/Notifica|Minha Conta|Sair/i.test(n)) return n;
+    try { const c = JSON.parse(localStorage.getItem('om30-presenca-usuario-v1') || 'null'); if (c && c.nome && !/Notifica|Minha Conta|Sair/i.test(c.nome)) return c.nome; } catch (_) {}
+    return '';
+  };
+  const req = async (path, corpo) => {
+    const r = await fetch(API + path, { method: 'POST', mode: 'cors', cache: 'no-store', credentials: 'omit', headers: { 'Content-Type': 'application/json', 'X-OM30-Key': CHAVE }, body: JSON.stringify(corpo) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok || !j.ok) throw new Error('HTTP ' + r.status);
+    return j;
+  };
+  // Campo de anotação: textarea com "Anotaç…" no rótulo, dentro do bloco do medicamento (Produto: …).
+  const ehAnotacao = ta => {
+    if (ta.closest('.swal2-container')) return false;
+    let el = ta;
+    for (let i = 0; el && i < 4; i++, el = el.parentElement) { if (/ANOTAC/.test(sem(el.textContent))) return true; }
+    return /ANOTAC|OBSERVAC/.test(sem((ta.name || '') + ' ' + (ta.id || '') + ' ' + (ta.placeholder || '')));
+  };
+  const itemDe = (ta, todos) => {
+    let bloco = ta.parentElement;
+    for (let i = 0; bloco && i < 10; i++, bloco = bloco.parentElement) {
+      const t = sem(bloco.innerText || bloco.textContent);
+      const m = t.match(/PRODUTO:?\s*(.+?)\s+(?:SITUAC|PRESCRIC|VIA DE|UNIDADE|QUANT|$)/);
+      if (m && m[1]) return m[1].slice(0, 120);
+    }
+    return 'ITEM ' + (todos.indexOf(ta) + 1);
+  };
+  const quem = n => (n && !/Notifica|Minha Conta|Sair/i.test(n) ? n : '');
+  let itens = {}, carregou = false;
+  const hora = iso => { try { return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); } catch (_) { return ''; } };
+  const desenharTopo = () => {
+    return; // v: sem aviso no topo (pedido 18/12) — a anotação já volta no campo e aparece na fila
+    const lista = Object.entries(itens);
+    let box = document.getElementById('om30-nota-med');
+    if (!lista.length) { if (box) box.remove(); return; }
+    if (!box) {
+      box = document.createElement('div'); box.id = 'om30-nota-med'; box.setAttribute('role', 'note');
+      box.style.cssText = 'margin:10px 0;padding:10px 14px;border-radius:10px;background:#fff4d6;border:1px solid #f0c36d;border-left:5px solid #d98e04;color:#5c3b00;font:600 14px/1.5 Segoe UI,Arial,sans-serif;';
+      const alvo = document.querySelector('form') || document.querySelector('main,#app,.container') || document.body;
+      alvo.insertBefore(box, alvo.firstChild);
+    }
+    box.textContent = '';
+    const t = document.createElement('div'); t.textContent = 'Anotação de enfermagem (salva ao sair do atendimento):'; t.style.cssText = 'font-weight:700;margin-bottom:4px';
+    box.appendChild(t);
+    for (const [item, v] of lista) {
+      const l = document.createElement('div');
+      l.textContent = (lista.length > 1 || !/^ITEM /.test(item) ? item + ': ' : '') + v.texto + (quem(v.autor) || v.em ? '  — ' + [quem(v.autor), hora(v.em)].filter(Boolean).join(', ') : '');
+      box.appendChild(l);
+    }
+  };
+  const salvar = {};
+  const aplicar = () => {
+    const id = encId(); if (!id || !carregou) return;
+    const todos = [...document.querySelectorAll('textarea')].filter(ta => /\[observacao\]$/.test(ta.name || '') || ehAnotacao(ta));
+    for (const ta of todos) {
+      const item = itemDe(ta, todos);
+      if (!ta.dataset.om30Nota) {
+        ta.dataset.om30Nota = item;
+        const v = itens[item];
+        if (v && v.texto && !String(ta.value || '').trim()) {
+          ta.value = v.texto;
+          ta.dispatchEvent(new Event('input', { bubbles: true }));
+          ta.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        ta.addEventListener('input', () => {
+          clearTimeout(salvar[item]);
+          salvar[item] = setTimeout(() => {
+            req('/api/nota/set', { encaminhamento_id: id, item, texto: ta.value, autor: autor() })
+              .then(j => { itens = j.itens || {}; desenharTopo(); })
+              .catch(e => console.warn('[OM30] anotação não salva', e));
+          }, 700);
+        });
+      }
+    }
+  };
+  // Fila: anotação embaixo do nome do paciente (linhas do Controle de Salas guardam o número do encaminhamento).
+  const fila = { ultimo: 0, chaves: '', notas: {} };
+  const desenharFila = () => {
+    for (const tr of document.querySelectorAll('tr[data-cs-confirmar-chave]')) {
+      const id = String(tr.dataset.csConfirmarChave || '').replace(/\D/g, '');
+      const itensId = fila.notas[id] || {};
+      const lista = Object.entries(itensId);
+      let caixa = tr.querySelector('.om30-nota-fila');
+      if (!lista.length) { if (caixa) caixa.remove(); continue; }
+      const texto = 'Anotação de enfermagem: ' + lista.map(([item, v]) => (lista.length > 1 ? item + ': ' : '') + v.texto + (quem(v.autor) || v.em ? ' (' + [quem(v.autor), hora(v.em)].filter(Boolean).join(', ') + ')' : '')).join(' · ');
+      if (caixa && caixa.dataset.t === texto) continue;
+      const ths = [...(tr.closest('table')?.querySelectorAll('thead th') || [])].map(th => sem(th.textContent));
+      let i = ths.findIndex(t => /MUNICIPE|PACIENTE/.test(t)); if (i < 0) i = 0;
+      const cel = tr.cells[i] || tr.cells[0]; if (!cel) continue;
+      if (!caixa) { caixa = document.createElement('div'); caixa.className = 'om30-nota-fila'; caixa.style.cssText = 'margin-top:4px;padding:3px 8px;border-radius:6px;background:#fff4d6;border-left:4px solid #d98e04;color:#5c3b00;font:600 12px/1.4 Segoe UI,Arial,sans-serif;white-space:normal;'; cel.appendChild(caixa); }
+      caixa.dataset.t = texto; caixa.textContent = '📝 ' + texto; caixa.title = 'Anotação da enfermagem (salva ao sair do atendimento)';
+    }
+  };
+  const lerFila = async () => {
+    const ids = [...new Set([...document.querySelectorAll('tr[data-cs-confirmar-chave]')].map(tr => String(tr.dataset.csConfirmarChave || '').replace(/\D/g, '')).filter(Boolean))].slice(0, 100);
+    const chaves = ids.join(',');
+    if (!ids.length) return;
+    if (chaves === fila.chaves && Date.now() - fila.ultimo < 30000) { desenharFila(); return; }
+    fila.chaves = chaves; fila.ultimo = Date.now();
+    try { fila.notas = (await req('/api/nota/batch', { ids })).notas || {}; } catch (e) { console.warn('[OM30] anotações da fila não lidas', e); }
+    desenharFila();
+  };
+  if (NA_FILA) {
+    let t = null;
+    const agendar = () => { clearTimeout(t); t = setTimeout(lerFila, 600); };
+    const ligarFila = () => { new MutationObserver(m => { if (m.some(x => [...x.addedNodes].some(n => n.nodeType === 1 && !n.classList?.contains('om30-nota-fila')))) agendar(); }).observe(document.documentElement, { childList: true, subtree: true }); setInterval(lerFila, 30000); agendar(); };
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', ligarFila); else ligarFila();
+    return;
+  }
+  const iniciar = async () => {
+    const id = encId(); if (!id) return;
+    try { itens = (await req('/api/nota/get', { encaminhamento_id: id })).itens || {}; } catch (e) { console.warn('[OM30] anotação não lida', e); itens = {}; }
+    carregou = true; desenharTopo(); aplicar();
+    new MutationObserver(() => { aplicar(); if (!document.getElementById('om30-nota-med') && Object.keys(itens).length) desenharTopo(); })
+      .observe(document.documentElement, { childList: true, subtree: true });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar); else iniciar();
+})();
+// ===== FIM MEDICAÇÃO — ANOTAÇÃO =====

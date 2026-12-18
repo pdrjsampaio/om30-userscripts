@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Ausentes Acolhimento e Fila Médica | Origem
 // @namespace    https://om30.com.br/
-// @version      2.4.13
+// @version      2.4.14
 // @description  Ausentes do acolhimento e da fila médica separados por origem (Acolhimento x Fila Médica x Outros), devolução da mesma senha ao remover a ausência e liberação de senha presa em outro profissional ao chamar.
 // @author       Pedro Sampaio - Samp
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Ausentes-Acolhimento.user.js
@@ -131,7 +131,7 @@
   const limpo = (v, max) => { const t = String(v || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim(); return t ? t.slice(0, max) : null; };
   function profissionalLogado() {
     try {
-      const a = document.querySelector('#header-bar a.navbar-avatar, a.navbar-avatar');
+      const a = (document.querySelector('.navbar-avatar-button .user-name-text') || document.querySelector('#header-bar a.navbar-avatar, a.navbar-avatar'));
       return a ? limpo([...a.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue).join(' '), 80) : null;
     } catch { return null; }
   }
@@ -621,7 +621,7 @@
   }
   const RECENTE_MS = 15 * 60000;   // chamada só observada (não feita aqui): envia só se aconteceu há pouco
 
-  const unidade = () => norm(document.querySelector('a[href*="trocar_unidade_saude"]')?.textContent);
+  const unidade = () => norm((document.querySelector('.select-unidade-header-trigger .selected-text') || document.querySelector('a[href*="trocar_unidade_saude"]'))?.textContent);
   const profissional = () => { try { return limpo(window.OM30Ausencias?.profissionalLogado?.()); } catch { return ''; } };
   function grupo(s) {
     const t = norm(s?.tipo_atendimento?.nome);

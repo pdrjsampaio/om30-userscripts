@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Fila Médica | Risco + Retorno
 // @namespace    https://om30.com.br/
-// @version      2.15.20
+// @version      2.15.21
 // @description  Fila médica contínua no padrão Controle de Salas: coleção nativa completa, filtros estáveis, tempo de espera, ações e retorno médico RT de 36h + profissional do Retorno nativo.
 // @author       Pedro Sampaio - Samp
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Fila-Medica-Risco-Retorno.user.js
@@ -152,7 +152,7 @@
   const limpo = (v, max) => { const t = String(v || '').replace(/[\u0000-\u001f<>]/g, ' ').replace(/\s+/g, ' ').trim(); return t ? t.slice(0, max) : null; };
   function profissionalLogado() {
     try {
-      const a = document.querySelector('#header-bar a.navbar-avatar, a.navbar-avatar');
+      const a = (document.querySelector('.navbar-avatar-button .user-name-text') || document.querySelector('#header-bar a.navbar-avatar, a.navbar-avatar'));
       return a ? limpo([...a.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue).join(' '), 80) : null;
     } catch { return null; }
   }
@@ -642,7 +642,7 @@
   }
   const RECENTE_MS = 15 * 60000;   // chamada só observada (não feita aqui): envia só se aconteceu há pouco
 
-  const unidade = () => norm(document.querySelector('a[href*="trocar_unidade_saude"]')?.textContent);
+  const unidade = () => norm((document.querySelector('.select-unidade-header-trigger .selected-text') || document.querySelector('a[href*="trocar_unidade_saude"]'))?.textContent);
   const profissional = () => { try { return limpo(window.OM30Ausencias?.profissionalLogado?.()); } catch { return ''; } };
   function grupo(s) {
     const t = norm(s?.tipo_atendimento?.nome);
@@ -2975,7 +2975,7 @@
   const daConsulta=om30RtMunicipeDaConsulta(doc,atendimento);
   if(daConsulta.erro)return empty(daConsulta.erro);
   const unidadeTopo=a=>clean(a?.textContent);
-  const nomesUnidade=[...new Set([unidadeTopo(doc.querySelector('a[href*="trocar_unidade_saude"]')),unidadeTopo(document.querySelector('a[href*="trocar_unidade_saude"]'))].filter(Boolean))];
+  const nomesUnidade=[...new Set([unidadeTopo((doc.querySelector('.select-unidade-header-trigger .selected-text') || doc.querySelector('a[href*="trocar_unidade_saude"]'))),unidadeTopo((document.querySelector('.select-unidade-header-trigger .selected-text') || document.querySelector('a[href*="trocar_unidade_saude"]')))].filter(Boolean))];
   if(!nomesUnidade.length)return empty('unidade');
   const unidadeAtual={ids:[],nomes:nomesUnidade};
   const municipeId=daConsulta.id||await om30RtBuscarIdMunicipe(om30RtIdentidadeFila(item,row,doc));

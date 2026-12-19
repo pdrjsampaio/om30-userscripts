@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Filtro de Dia Controle de Salas
 // @namespace    https://om30.com.br/
-// @version      1.6.0
+// @version      1.6.1
 // @description  Substitui o filtro visual nativo por um filtro OM30 compacto de data, mantendo a escolha e o estado “Aplicado” persistente até a data ser alterada.
 // @author       OM30
 // @match        https://guaruja.saudesimples.net/aplicacoes_medicamentos*
@@ -10,6 +10,7 @@
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
+;(function () { try { var v = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?'; document.documentElement.setAttribute('data-om30-v-filtrodia', v); } catch (_) {} })(); // versão deste script para o Rastro de Senhas
 
 (function () {
   'use strict';

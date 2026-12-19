@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Profissional do Retorno
 // @namespace    https://om30.com.br/
-// @version      1.0.3
+// @version      1.0.4
 // @description  Exibe o profissional do primeiro atendimento nas linhas marcadas como RETORNO na fila médica.
 // @author       Pedro Sampaio - Samp
 // @match        https://guaruja.saudesimples.net/prontuarios*
@@ -13,6 +13,7 @@
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
+;(function () { try { var v = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?'; document.documentElement.setAttribute('data-om30-v-profret', v); } catch (_) {} })(); // versão deste script para o Rastro de Senhas
 
 (() => {
   'use strict';

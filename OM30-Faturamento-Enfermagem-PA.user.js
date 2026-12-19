@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Faturamento Enfermagem PA
 // @namespace    om30-guaruja
-// @version      1.0.0
+// @version      1.0.1
 // @description  Prontuário do Pronto Atendimento: quando quem atende NÃO é médico, tira o 0301060096 (atendimento médico) que o sistema coloca sozinho no Faturamento BPA e inclui o 0301040079 (escuta inicial / acolhimento à demanda espontânea).
 // @match        https://guaruja.saudesimples.net/prontuarios*
 // @match        https://v3guaruja.saudesimples.net/prontuarios*
@@ -12,6 +12,7 @@
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
+;(function () { try { var v = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?'; document.documentElement.setAttribute('data-om30-v-fatenf', v); } catch (_) {} })(); // versão deste script para o Rastro de Senhas
 
 /*
  * Testado no homolog em 18/12/2026 (feito à mão, mesmo caminho do script):

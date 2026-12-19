@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 | Terapia CAPS - Procedimentos RAAS e BPA nas tabelas
 // @namespace    https://om30.com.br/
-// @version      2.0.6
+// @version      2.0.7
 // @description  Listas RAAS/BPA com inclusao nativa automatica, preservando botoes e formularios originais do Saude Simples.
 // @author       OM30
 // @match        https://guaruja.saudesimples.net/sessoes_terapia_ocupacional/*/prontuario_terapia_ocupacional/*
@@ -11,6 +11,7 @@
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
+;(function () { try { var v = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?'; document.documentElement.setAttribute('data-om30-v-caps', v); } catch (_) {} })(); // versão deste script para o Rastro de Senhas
 
 /*
   OM30 Terapia CAPS 2.0.6

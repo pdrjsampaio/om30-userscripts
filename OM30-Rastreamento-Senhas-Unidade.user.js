@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Rastreamento de Senhas | Minha Unidade
 // @namespace    https://om30.com.br/
-// @version      1.3.2
+// @version      1.3.3
 // @description  Rastreamento de senhas só da unidade logada, nas últimas 24 horas, com a situação de cada atendimento (aguardando com quantos na frente, chamado, em atendimento, finalizado, ausente) na fila médica e nas salas. A unidade é confirmada pelo número do atendimento no histórico do munícipe, com a ficha PDF como reserva.
 // @author       Pedro Sampaio - Samp
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Rastreamento-Senhas-Unidade.user.js
@@ -186,7 +186,7 @@
 
   // Unidade logada: o link "trocar unidade" do topo mostra o nome completo.
   function unidadeLogada() {
-    return clean(document.querySelector('a[href*="trocar_unidade_saude"]')?.textContent);
+    return clean((document.querySelector('.select-unidade-header-trigger .selected-text') || document.querySelector('a[href*="trocar_unidade_saude"]'))?.textContent);
   }
 
   // O histórico traz o nome completo ("... GUARUJA"); a ficha PDF pode cortar o fim.

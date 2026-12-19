@@ -3,7 +3,7 @@
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Procedimentos-PA.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Procedimentos-PA.user.js
 // @namespace    https://om30.com.br/
-// @version      2.4.11-cotia.1
+// @version      2.4.11-cotia.2
 // @description  Procedimentos PA + Clínico Porta/SADT + assinatura digital pela rota nativa com confirmação real em listar_assinaveis + proteção de saída + fluxo real do Controle de Salas.
 // @author       Pedro Sampaio - Samp
 // @match        https://cotia.saudesimples.net/*
@@ -222,7 +222,7 @@ if (/^\/prontuarios\//.test(__OM30_PA_PATH__)) {
   const STORE_DEFAULT_HIDDEN = 'OM30_PA_FAVORITOS_PADRAO_OCULTOS_V1';
 
   function unitName(){
-    return qa('a.nav-link,.navbar a,.navbar-nav a').map(x=>clean(x.innerText)).find(t=>/\b(UPA|PRONTO|UNIDADE|USAFA|UBS|CAPS|CENTRO|PS\b|PA\b)/i.test(t)) || 'UNIDADE NÃO IDENTIFICADA';
+    return clean((document.querySelector('.select-unidade-header-trigger .selected-text')||{}).textContent) || qa('a.nav-link,.navbar a,.navbar-nav a').map(x=>clean(x.innerText)).find(t=>/\b(UPA|PRONTO|UNIDADE|USAFA|UBS|CAPS|CENTRO|PS\b|PA\b)/i.test(t)) || 'UNIDADE NÃO IDENTIFICADA';
   }
 
   function occupationValue(v){
@@ -3037,7 +3037,7 @@ if (/^\/prontuarios\//.test(__OM30_PA_PATH__) || /^\/encaminhamentos_controle_sa
   function detectarUnidade() {
     if (!document.documentElement) return null;
 
-    const texts = [...document.querySelectorAll('a.nav-link,.navbar a,.navbar-nav a,nav a')]
+    const texts = [...document.querySelectorAll('.select-unidade-header-trigger .selected-text, a.nav-link,.navbar a,.navbar-nav a,nav a')]
       .map(x => clean(x.textContent))
       .filter(Boolean);
 

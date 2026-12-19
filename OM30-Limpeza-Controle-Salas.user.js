@@ -2,7 +2,7 @@
 // @name         OM30 - Limpeza Controle de Salas
 // @description  Limpeza controlada da fila de Medicação com filtro interno, horário limite, prévia e log
 // @namespace    https://om30.com.br/
-// @version      2.6
+// @version      2.7
 // @author       OM30
 // @match        https://guaruja.saudesimples.net/aplicacoes_medicamentos*
 // @require      https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/98186ec4e1e408231bda257a83a7ec18be754ad1/OM30-Limpeza-Controle-Salas.user.js
@@ -11,6 +11,7 @@
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
+;(function () { try { var v = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?'; document.documentElement.setAttribute('data-om30-v-limpeza', v); } catch (_) {} })(); // versão deste script para o Rastro de Senhas
 
 (function () {
   'use strict';

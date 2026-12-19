@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Baixa Rápida do Controle de Salas
 // @namespace    om30-guaruja
-// @version      0.4.3
+// @version      0.4.4
 // @description  Enfermagem/técnicos: botão "Pendências" em cada paciente da fila, com o que o médico pediu em cada sala e baixa de TUDO do paciente (Medicação, Exames, Enfermagem, Raio-X) pela API, com o faturamento (BPA) uma linha por procedimento; na ficha, baixa de tudo de uma vez (marca o que fez, cancela o que não fez com motivo, salva). Usa os próprios botões do Saúde Simples: faturamento (BPA), estoque e senha seguem o fluxo do sistema; a volta para o médico é a que o médico marcou.
 // @author       Pedro Sampaio
 // @match        https://guaruja.saudesimples.net/*
@@ -11,6 +11,7 @@
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
+;(function () { try { var v = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?'; document.documentElement.setAttribute('data-om30-v-baixarap', v); } catch (_) {} })(); // versão deste script para o Rastro de Senhas
 
 // Como o sistema faz (captura de 18/11 na tela /aplicacoes_medicamentos/new):
 //  - Aplicar (.btn-atendimento-prescricao-interna-confirmar-aplicacao): espera 500 ms (um timer único para a

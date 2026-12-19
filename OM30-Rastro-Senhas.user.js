@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Rastro de Senhas
 // @namespace    https://github.com/pdrjsampaio/om30-userscripts
-// @version      1.3.1
+// @version      1.3.2
 // @description  Diagnóstico temporário da "Senha perdida": só observa o caminho de cada senha (Senha Simples, senha guardada no navegador, cargas de página, abas novas) e envia ao Cloudflare. Não altera nada. Fica ligado até ser desativado no Tampermonkey (ATIVO_ATE vazio).
 // @author       OM30
 // @match        https://guaruja.saudesimples.net/*
@@ -12,6 +12,7 @@
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Rastro-Senhas.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Rastro-Senhas.user.js
 // ==/UserScript==
+;(function () { try { var v = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?'; document.documentElement.setAttribute('data-om30-v-rastro', v); } catch (_) {} })(); // versão deste script para o Rastro de Senhas
 
 // O QUE ESTE SCRIPT FAZ
 // Só OBSERVA. Toda função embrulhada (Storage.prototype.setItem/removeItem, window.open) chama a original
@@ -22,7 +23,7 @@
 // de senha, nomes de guichê/local/profissional e textos curtos de erro do Senha Simples.
 (() => {
   'use strict';
-  const VERSAO = '1.3.0';
+  const VERSAO = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '1.3.2';
   // Até quando o rastro fica ligado (horário de Brasília). Vazio = sem data: fica ligado até ser desativado no
   // Tampermonkey (1.2.1, pedido do dono em 27/11). Com data, depois dela o script não instala nada.
   const ATIVO_ATE = '';
@@ -291,10 +292,16 @@
   let versoesCache = '', carregou = false;
   function versoes() {
     if (versoesCache) return versoesCache;
+    // "RASTRO@1.3.2;salas@3.1.28,filamed@2.15.22;<marcas globais>": versões primeiro (cabem nos 400 do Worker).
     let v = 'RASTRO@' + VERSAO;
     try {
+      const vs = [...document.documentElement.attributes].filter(a => a.name.indexOf('data-om30-v-') === 0 && a.name !== 'data-om30-v-rastro')
+        .map(a => a.name.slice(12) + '@' + String(a.value).slice(0, 20)).sort();
+      v += ';' + vs.join(',');
+    } catch (_) {}
+    try {
       const m = Object.keys(window).filter(k => /^(__OM30_|OM30)/.test(k) && k !== '__OM30_RASTRO_SENHAS__').sort();
-      if (m.length) v += ',' + m.join(',');
+      if (m.length) v += ';' + m.join(',');
     } catch (_) {}
     v = v.slice(0, 400);
     if (carregou) versoesCache = v;

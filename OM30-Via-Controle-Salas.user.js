@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Via de Administração Controle de Salas
 // @namespace    https://om30.com.br/
-// @version      1.3.5
+// @version      1.3.6
 // @description  Exibe a via de administração dos medicamentos pendentes abaixo da Sala em um único indicador compacto com o prefixo VIA, sem quebra visual e com cache persistente entre atualizações da fila.
 // @author       OM30
 // @match        https://guaruja.saudesimples.net/aplicacoes_medicamentos*
@@ -10,6 +10,7 @@
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
+;(function () { try { var v = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?'; document.documentElement.setAttribute('data-om30-v-via', v); } catch (_) {} })(); // versão deste script para o Rastro de Senhas
 
 (function () {
   'use strict';

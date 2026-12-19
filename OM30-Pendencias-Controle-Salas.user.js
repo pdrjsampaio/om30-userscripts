@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Pendências do Controle de Salas
 // @namespace    https://om30.com.br/
-// @version      0.2.5
+// @version      0.2.6
 // @description  Mostra, durante o atendimento no Controle de Salas, somente as salas em que o paciente ainda possui pendência.
 // @author       OM30
 // @match        https://guaruja.saudesimples.net/*
@@ -10,6 +10,7 @@
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
+;(function () { try { var v = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?'; document.documentElement.setAttribute('data-om30-v-pend', v); } catch (_) {} })(); // versão deste script para o Rastro de Senhas
 
 (function () {
   'use strict';

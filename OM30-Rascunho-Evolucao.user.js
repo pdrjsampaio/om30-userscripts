@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Rascunho de Evolução
 // @namespace    om30-guaruja
-// @version      1.3.1
+// @version      1.3.2
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Rascunho-Evolucao.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Rascunho-Evolucao.user.js
 // @description  Rascunho de evolução por paciente durante o atendimento (fila e ficha): anotações com horário e medicação; no final envia para a ficha certa (Motivo do atendimento + seção Medicamentos) e apaga o rascunho ao salvar. Histórico compartilhado entre os profissionais do computador, com o nome de quem fez a 1ª evolução e de quem seguiu.
@@ -398,7 +398,7 @@
   // Com o PA instalado, o localStorage.getItem dele já devolve as chaves pessoais do profissional logado.
   const PA_STORE = 'OM30_PA_FAVORITOS_PC_V1', PA_STORE_UNIT = 'OM30_PA_FAVORITOS_UNIDADE_V2', PA_STORE_OCULTOS = 'OM30_PA_FAVORITOS_PADRAO_OCULTOS_V1';
   const lerJsonLocal = k => { try { const v = JSON.parse(localStorage.getItem(k) || '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
-  const unidadePA = () => norm(qa('a.nav-link,.navbar a,.navbar-nav a').map(x => clean(x.innerText)).find(t => /\b(UPA|PRONTO|UNIDADE|USAFA|UBS|CAPS|CENTRO|PS\b|PA\b)/i.test(t)) || 'UNIDADE NÃO IDENTIFICADA');
+  const unidadePA = () => norm(clean((document.querySelector('.select-unidade-header-trigger .selected-text')||{}).textContent) || qa('a.nav-link,.navbar a,.navbar-nav a').map(x => clean(x.innerText)).find(t => /\b(UPA|PRONTO|UNIDADE|USAFA|UBS|CAPS|CENTRO|PS\b|PA\b)/i.test(t)) || 'UNIDADE NÃO IDENTIFICADA');
   const grupoFavPA = (type, nome) => type === 'procedimento' ? 'enfermagem' : type === 'medicamento' ? 'medicacao' : /RADIOGRAFIA/i.test(nome) ? 'raiox' : 'exames';
   // Escondido no PA: "grupo|codigo|NOME" (antigo) ou "@OM30CODE|GRUPO|CODIGO" (estável), em qualquer chave de unidade.
   function escondidosPA() {

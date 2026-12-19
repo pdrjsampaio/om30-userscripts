@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Rastreamento de Senhas | Minha Unidade
 // @namespace    https://om30.com.br/
-// @version      1.3.3
+// @version      1.3.4
 // @description  Rastreamento de senhas só da unidade logada, nas últimas 24 horas, com a situação de cada atendimento (aguardando com quantos na frente, chamado, em atendimento, finalizado, ausente) na fila médica e nas salas. A unidade é confirmada pelo número do atendimento no histórico do munícipe, com a ficha PDF como reserva.
 // @author       Pedro Sampaio - Samp
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Rastreamento-Senhas-Unidade.user.js
@@ -11,6 +11,7 @@
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
+;(function () { try { var v = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?'; document.documentElement.setAttribute('data-om30-v-rastunid', v); } catch (_) {} })(); // versão deste script para o Rastro de Senhas
 
 (() => {
   'use strict';

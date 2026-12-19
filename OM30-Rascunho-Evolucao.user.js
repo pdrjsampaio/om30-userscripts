@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Rascunho de Evolução
 // @namespace    om30-guaruja
-// @version      1.3.2
+// @version      1.3.3
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Rascunho-Evolucao.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Rascunho-Evolucao.user.js
 // @description  Rascunho de evolução por paciente durante o atendimento (fila e ficha): anotações com horário e medicação; no final envia para a ficha certa (Motivo do atendimento + seção Medicamentos) e apaga o rascunho ao salvar. Histórico compartilhado entre os profissionais do computador, com o nome de quem fez a 1ª evolução e de quem seguiu.
@@ -12,6 +12,7 @@
 // @inject-into  page
 // @run-at       document-idle
 // ==/UserScript==
+;(function () { try { var v = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?'; document.documentElement.setAttribute('data-om30-v-rascunho', v); } catch (_) {} })(); // versão deste script para o Rastro de Senhas
 
 // =====================================================================
 // ADAPTADOR — Saúde Simples Guarujá (PA / Urgência e Emergência)

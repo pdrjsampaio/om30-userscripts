@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Procedimentos
 // @namespace    https://om30.com.br/
-// @version      1.1.0
+// @version      1.1.1
 // @description  Carregador automático e silencioso do OM30 - Procedimentos.
 // @author       Pedro Sampaio - Samp
 // @match        https://guarujahomolog.saudesimples.net/ambulatorial/atencao_basica/atendimentos/*
@@ -13,6 +13,7 @@
 // @connect      raw.githubusercontent.com
 // @run-at       document-idle
 // ==/UserScript==
+;(function () { try { var v = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?'; document.documentElement.setAttribute('data-om30-v-proc', v); } catch (_) {} })(); // versão deste script para o Rastro de Senhas
 
 (() => {
   'use strict';

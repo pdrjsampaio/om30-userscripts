@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Odonto U/E - Faturamento BPA
 // @namespace    https://om30.com.br/
-// @version      1.0.0
+// @version      1.0.1
 // @description  Procedimentos odontológicos no Faturamento BPA da Urgência e Emergência para CBO 223208.
 // @author       OM30
 // @match        https://guaruja.saudesimples.net/prontuarios*
@@ -15,6 +15,7 @@
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
+;(function () { try { var v = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?'; document.documentElement.setAttribute('data-om30-v-procodonto', v); } catch (_) {} })(); // versão deste script para o Rastro de Senhas
 
 (() => {
   'use strict';

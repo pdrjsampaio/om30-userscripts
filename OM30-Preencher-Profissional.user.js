@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Preencher Profissional - Saúde Simples
 // @namespace    saudesimples-guaruja
-// @version      4.28
+// @version      4.29
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Preencher-Profissional.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Preencher-Profissional.user.js
 // @description  Lê a Ficha de Cadastro (AcroForm ou PDF assinado/achatado) ou os dados colados em texto, preenche o profissional, deduz órgão de classe pelo CBO e consulta CNS/CNES pelo CPF.
@@ -16,6 +16,7 @@
 // @connect      cdnjs.cloudflare.com
 // @require      https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js
 // ==/UserScript==
+;(function () { try { var v = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?'; document.documentElement.setAttribute('data-om30-v-preencherprof', v); } catch (_) {} })(); // versão deste script para o Rastro de Senhas
 
 (function () {
   'use strict';

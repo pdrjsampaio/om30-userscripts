@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Recepção PA | Especialidade, Chamadas e Cadastro
 // @namespace    https://om30.com.br/
-// @version      1.9.1
+// @version      1.9.2
 // @description  Recepção do PA (v3): mostra só Clínico, Pediatra e Dentista no select de especialidade (+ Outras especialidades), registra as chamadas de cada senha e mostra cadastro desatualizado (sem CPF, sem CNS, CPF/CNS inválido, muito tempo sem atualizar). Ao clicar em "Criar Ficha", se a especialidade não bate com a senha ou o cadastro está desatualizado, pede confirmação: dá para continuar mesmo assim.
 // @author       Pedro Sampaio - Samp
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Recepcao-PA.user.js
@@ -11,6 +11,7 @@
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
+;(function () { try { var v = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '?'; document.documentElement.setAttribute('data-om30-v-recep', v); } catch (_) {} })(); // versão deste script para o Rastro de Senhas
 
 (() => {
   'use strict';

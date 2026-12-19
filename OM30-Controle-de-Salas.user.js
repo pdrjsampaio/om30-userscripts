@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Controle de Salas
 // @namespace    om30-guaruja
-// @version      3.1.26
+// @version      3.1.27
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Controle-de-Salas.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Controle-de-Salas.user.js
 // @description  Controle de Salas OM30: fila, histórico, risco, dados do munícipe, medicação, alergia, cancelamento, pendências e presença Cloudflare.
@@ -1487,7 +1487,7 @@
     function csTextoUsuarioValido(valor){
         const t=String(valor||'').replace(/\s+/g,' ').trim();
         if(t.length<5||t.length>100)return '';
-        if(/Minha Conta|Sair|Logout|Entrar|Menu|Notifica[cç][aã]o|Configura[cç][oõ]es/i.test(t))return '';
+        if(/Minha Conta|Sair|Logout|Entrar|Menu|Notifica[cç]|Configura[cç][oõ]es/i.test(t))return '';
         if(/^\d+$/.test(t))return '';
         return t;
     }
@@ -1511,6 +1511,7 @@
         }
 
         const seletores=[
+            '.navbar-avatar-button .user-name-text',
             '.navbar .dropdown-toggle',
             '.navbar-nav .dropdown-toggle',
             '.user-menu .dropdown-toggle',

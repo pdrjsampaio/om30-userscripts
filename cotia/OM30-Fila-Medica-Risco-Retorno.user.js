@@ -3,7 +3,7 @@
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Fila-Medica-Risco-Retorno.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Fila-Medica-Risco-Retorno.user.js
 // @namespace    https://om30.com.br/
-// @version      2.15.20-cotia.2
+// @version      2.15.20-cotia.3
 // @description  Fila médica contínua no padrão Controle de Salas: coleção nativa completa, filtros estáveis, tempo de espera, ações e retorno médico RT de 36h + profissional do Retorno nativo.
 // @author       Pedro Sampaio - Samp
 // @match        https://cotia.saudesimples.net/prontuarios*
@@ -24,7 +24,7 @@
   'use strict';
   if (window.top !== window.self) return;
   const URL_SCRIPT = "https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Fila-Medica-Risco-Retorno.user.js";
-  const INSTALADA = "2.15.20-cotia.1";
+  const INSTALADA = "2.15.20-cotia.3";
   const CHAVE = 'om30-cotia:ver:' + "OM30-Fila-Medica-Risco-Retorno.user.js";
   const HORA = 3600000;
   const mostrar = (nova) => {
@@ -96,7 +96,7 @@
   'use strict';
   const BUILD = 'OM30-D1-V5.4-2026-11-07';
   if (window.__OM30_AUSENCIAS_D1__) return;   // o outro script OM30 já instalou o mesmo coletor
-  const API = 'https://om30-ausencias.om30-cotia.workers.dev';
+  const API = 'https://om30-ausencias.om30-cotia-ausencias.workers.dev';
   const KEY = String.fromCharCode(119,67,101,102,51,50,66,72,67,111,101,45,79,84,65,102,105,104,108,109,82,76,75,74,48,79,57,86,99,83,107,78);
   const PENDENTES = 'om30:ausencias-d1:v5:pendentes';
   const ESPERA_DESFAZER_MS = 20000;   // tempo para o Saúde Simples desfazer (rollback) antes de enviar
@@ -671,7 +671,7 @@
   'use strict';
   if (window.__OM30_SENHAS_ENVIO__) return;
   window.__OM30_SENHAS_ENVIO__ = true;
-  const API = 'https://ps.om30-cotia.workers.dev';   // Worker om30-senhas (conta Senhas PS).<conta>.workers.dev
+  const API = 'https://ps.om30-cotia-senhas.workers.dev';   // Worker om30-senhas (conta Senhas PS).<conta>.workers.dev
   const KEY = String.fromCharCode(54,71,65,55,101,95,76,76,112,114,100,83,100,88,74,80,85,106,99,77,80,119,90,105,98,119,113,53,101,88,108,87);   // chave do cliente (secret CLIENT_KEY do Worker)
   const FILA = 'om30:senhas-d1:v1:fila';
   const limpo = v => String(v ?? '').replace(/\s+/g, ' ').trim();

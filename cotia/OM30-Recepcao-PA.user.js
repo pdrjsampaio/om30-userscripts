@@ -3,7 +3,7 @@
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Recepcao-PA.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Recepcao-PA.user.js
 // @namespace    https://om30.com.br/
-// @version      1.9.1-cotia.2
+// @version      1.9.1-cotia.3
 // @description  Recepção do PA (v3): mostra só Clínico, Pediatra e Dentista no select de especialidade (+ Outras especialidades), registra as chamadas de cada senha e mostra cadastro desatualizado (sem CPF, sem CNS, CPF/CNS inválido, muito tempo sem atualizar). Ao clicar em "Criar Ficha", se a especialidade não bate com a senha ou o cadastro está desatualizado, pede confirmação: dá para continuar mesmo assim.
 // @author       Pedro Sampaio - Samp
 // @match        https://v3cotia.saudesimples.net/*
@@ -19,7 +19,7 @@
   'use strict';
   if (window.top !== window.self) return;
   const URL_SCRIPT = "https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Recepcao-PA.user.js";
-  const INSTALADA = "1.9.1-cotia.2";
+  const INSTALADA = "1.9.1-cotia.3";
   const CHAVE = 'om30-cotia:ver:' + "OM30-Recepcao-PA.user.js";
   const HORA = 3600000;
   const mostrar = (nova) => {
@@ -67,7 +67,7 @@
   //   o aviso do cadastro é conferido de novo.
   //
   // v1.9.0
-  // - Chamadas e fichas vão para o Worker om30-senhas (https://ps.om30-cotia.workers.dev): histórico
+  // - Chamadas e fichas vão para o Worker om30-senhas (https://ps.om30-cotia-senhas.workers.dev): histórico
   //   central por senha, lido pelo Rastreamento de Senhas e pelo painel da coordenação.
   //
   // v1.8.3
@@ -272,7 +272,7 @@
   // Envio ao Worker om30-senhas (histórico de chamadas central). Desligado enquanto vazio.
   // Fila no localStorage; o servidor ignora repetidos (eventId e mesma chamada nativa).
   // ---------------------------------------------------------------------------
-  const SENHAS_API = 'https://ps.om30-cotia.workers.dev';   // ex.: https://om30-senhas.<conta>.workers.dev
+  const SENHAS_API = 'https://ps.om30-cotia-senhas.workers.dev';   // ex.: https://om30-senhas.<conta>.workers.dev
   const SENHAS_KEY = String.fromCharCode(54,71,65,55,101,95,76,76,112,114,100,83,100,88,74,80,85,106,99,77,80,119,90,105,98,119,113,53,101,88,108,87);   // chave do cliente (secret CLIENT_KEY do Worker)
   const FILA_SENHAS = `${PREFIX}:senhas-fila-v1`;
   const envio = { enviados: 0, recusados: 0, erros: 0, ultimo: null, proximoEm: 0, falhas: 0 };

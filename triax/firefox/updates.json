@@ -11,6 +11,11 @@
           "version": "2026.12.20.1",
           "update_link": "https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/triax/firefox/triax-firefox-2026.12.20.1.xpi",
           "update_hash": "sha256:45bd0ddd98993715aa925b4ba9006f3dc942394825a6150f5bbac77494cfa83b"
+        },
+        {
+          "version": "2026.12.20.2",
+          "update_link": "https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/triax/firefox/triax-firefox-2026.12.20.2.xpi",
+          "update_hash": "sha256:65c19c39682eee0a2d5d8984e7e4f14b648da3de69379764017a0816ca63ada0"
         }
       ]
     }

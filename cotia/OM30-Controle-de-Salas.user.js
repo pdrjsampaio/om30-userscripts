@@ -3,7 +3,7 @@
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Controle-de-Salas.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Controle-de-Salas.user.js
 // @namespace    om30-cotia
-// @version      3.1.25-cotia.3
+// @version      3.1.25-cotia.4
 // @description  Controle de Salas OM30: fila, histórico, risco, dados do munícipe, medicação, alergia, cancelamento, pendências e presença Cloudflare.
 // @author       Pedro Sampaio
 // @match        https://cotia.saudesimples.net/*
@@ -20,8 +20,8 @@
   'use strict';
   if (window.top !== window.self) return;
   const URL_SCRIPT = "https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Controle-de-Salas.user.js";
-  const INSTALADA = "3.1.25-cotia.2";
-  const CHAVE = 'om30-cotia:ver:' + "OM30-Controle-de-Salas.user.js";
+  const INSTALADA = "3.1.25-cotia.4";
+  const CHAVE = 'om30-cotia:ver:' + "OM30-Controle-de-Salas.user.js" + ':' + INSTALADA;
   const HORA = 3600000;
   const mostrar = (nova) => {
     if (document.getElementById('om30-aviso-atualizar-' + "OM30ControledeSalasuserjs")) return;

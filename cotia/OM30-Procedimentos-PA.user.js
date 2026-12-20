@@ -3,7 +3,7 @@
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Procedimentos-PA.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Procedimentos-PA.user.js
 // @namespace    https://om30.com.br/
-// @version      2.4.11-cotia.2
+// @version      2.4.11-cotia.3
 // @description  Procedimentos PA + Clínico Porta/SADT + assinatura digital pela rota nativa com confirmação real em listar_assinaveis + proteção de saída + fluxo real do Controle de Salas.
 // @author       Pedro Sampaio - Samp
 // @match        https://cotia.saudesimples.net/*
@@ -19,8 +19,8 @@
   'use strict';
   if (window.top !== window.self) return;
   const URL_SCRIPT = "https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Procedimentos-PA.user.js";
-  const INSTALADA = "2.4.11-cotia.1";
-  const CHAVE = 'om30-cotia:ver:' + "OM30-Procedimentos-PA.user.js";
+  const INSTALADA = "2.4.11-cotia.3";
+  const CHAVE = 'om30-cotia:ver:' + "OM30-Procedimentos-PA.user.js" + ':' + INSTALADA;
   const HORA = 3600000;
   const mostrar = (nova) => {
     if (document.getElementById('om30-aviso-atualizar-' + "OM30ProcedimentosPAuserjs")) return;

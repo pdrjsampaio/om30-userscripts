@@ -3,11 +3,12 @@
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Controle-de-Salas.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Controle-de-Salas.user.js
 // @namespace    om30-cotia
-// @version      3.1.25-cotia.4
+// @version      3.1.25-cotia.5
 // @description  Controle de Salas OM30: fila, histórico, risco, dados do munícipe, medicação, alergia, cancelamento, pendências e presença Cloudflare.
 // @author       Pedro Sampaio
 // @match        https://cotia.saudesimples.net/*
 // @match        https://cotiahomolog.saudesimples.net/*
+// @match        https://guarujahomolog.saudesimples.net/*
 // @grant        none
 // @inject-into  page
 // @run-at       document-start
@@ -20,7 +21,7 @@
   'use strict';
   if (window.top !== window.self) return;
   const URL_SCRIPT = "https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Controle-de-Salas.user.js";
-  const INSTALADA = "3.1.25-cotia.4";
+  const INSTALADA = "3.1.25-cotia.5";
   const CHAVE = 'om30-cotia:ver:' + "OM30-Controle-de-Salas.user.js" + ':' + INSTALADA;
   const HORA = 3600000;
   const mostrar = (nova) => {
@@ -11261,7 +11262,7 @@
 // abrir o paciente depois vê a anotação no topo; ela já volta escrita no campo do medicamento. DEMONSTRAÇÃO: só no homolog até a aprovação.
 (() => {
   'use strict';
-  if (!/^(v3)?cotia(homolog)?\.saudesimples\.net$/.test(location.hostname)) return;
+  if (!/^((v3)?cotia(homolog)?|guarujahomolog)\.saudesimples\.net$/.test(location.hostname)) return;
   const NA_FILA = /^\/aplicacoes_medicamentos\/?$/.test(location.pathname);
   if (!NA_FILA && !/^\/aplicacoes_medicamentos\/(?:new|create)\/?$/.test(location.pathname)) return;
   const API = 'https://om30-fluxo-controle-salas.om30-cotia.workers.dev';

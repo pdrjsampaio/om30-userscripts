@@ -3,11 +3,12 @@
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Recepcao-PA.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Recepcao-PA.user.js
 // @namespace    https://om30.com.br/
-// @version      1.9.1-cotia.3
+// @version      1.9.1-cotia.4
 // @description  Recepção do PA (v3): mostra só Clínico, Pediatra e Dentista no select de especialidade (+ Outras especialidades), registra as chamadas de cada senha e mostra cadastro desatualizado (sem CPF, sem CNS, CPF/CNS inválido, muito tempo sem atualizar). Ao clicar em "Criar Ficha", se a especialidade não bate com a senha ou o cadastro está desatualizado, pede confirmação: dá para continuar mesmo assim.
 // @author       Pedro Sampaio - Samp
 // @match        https://v3cotia.saudesimples.net/*
 // @match        https://v3cotiahomolog.saudesimples.net/*
+// @match        https://v3guarujahomolog.saudesimples.net/*
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
@@ -19,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
   const URL_SCRIPT = "https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Recepcao-PA.user.js";
-  const INSTALADA = "1.9.1-cotia.3";
+  const INSTALADA = "1.9.1-cotia.4";
   const CHAVE = 'om30-cotia:ver:' + "OM30-Recepcao-PA.user.js";
   const HORA = 3600000;
   const mostrar = (nova) => {

@@ -3,11 +3,12 @@
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Ausentes-Acolhimento.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Ausentes-Acolhimento.user.js
 // @namespace    https://om30.com.br/
-// @version      2.4.13-cotia.3
+// @version      2.4.13-cotia.4
 // @description  Ausentes do acolhimento e da fila médica separados por origem (Acolhimento x Fila Médica x Outros), devolução da mesma senha ao remover a ausência e liberação de senha presa em outro profissional ao chamar.
 // @author       Pedro Sampaio - Samp
 // @match        https://cotia.saudesimples.net/acolhimentos*
 // @match        https://cotiahomolog.saudesimples.net/acolhimentos*
+// @match        https://guarujahomolog.saudesimples.net/acolhimentos*
 // @grant        none
 // @run-at       document-idle
 // ==/UserScript==
@@ -19,7 +20,7 @@
   'use strict';
   if (window.top !== window.self) return;
   const URL_SCRIPT = "https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/cotia/OM30-Ausentes-Acolhimento.user.js";
-  const INSTALADA = "2.4.13-cotia.3";
+  const INSTALADA = "2.4.13-cotia.4";
   const CHAVE = 'om30-cotia:ver:' + "OM30-Ausentes-Acolhimento.user.js";
   const HORA = 3600000;
   const mostrar = (nova) => {

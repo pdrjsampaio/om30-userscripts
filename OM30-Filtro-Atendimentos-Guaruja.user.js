@@ -1,14 +1,14 @@
 // ==UserScript==
 // @name         OM30 - Filtro de Atendimentos - Guarujá
 // @namespace    https://om30.com.br/
-// @version      1.2.0
+// @version      1.2.1
 // @description  Mostra somente os setores e salas escolhidos, em ordem, na lista de Atendimentos e na hora de encaminhar.
 // @author       Pedro Sampaio / OM30
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Filtro-Atendimentos-Guaruja.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Filtro-Atendimentos-Guaruja.user.js
 // @match        https://senhaguaruja.saudesimples.net/atendimentos*
 // @grant        none
-// @run-at       document-idle
+// @run-at       document-start
 // ==/UserScript==
 
 (function () {
@@ -18,7 +18,23 @@
     const BARRA_ID = `${APP_ID}-barra`;
     const ENC_ID = `${APP_ID}-encaminhar`;
 
-    if (document.getElementById(`${APP_ID}-style`)) return;
+    const CORTINA_ID = `${APP_ID}-cortina`;
+
+    if (document.getElementById(CORTINA_ID) || document.getElementById(`${APP_ID}-style`)) return;
+
+    /*
+     * Esconde o visual original desde o começo, para ele não piscar antes do novo.
+     * Se algo falhar, a própria animação revela a tela em 4 s: ninguém fica sem ela.
+     */
+    const cortina = document.createElement('style');
+    cortina.id = CORTINA_ID;
+    cortina.textContent = `
+        @keyframes ${APP_ID}-revelar{to{opacity:1;pointer-events:auto}}
+        #painel-atendimentos-container,
+        #app.proximo_atendimento #painel-atendimento-senhas-container .panel-body{opacity:0;pointer-events:none;animation:${APP_ID}-revelar 0s linear 4s forwards}
+    `;
+    (document.head || document.documentElement).appendChild(cortina);
+    const abrirCortina = () => cortina.remove();
 
     const comparar = (a, b) =>
         a.nome.localeCompare(b.nome, 'pt-BR', { numeric: true, sensitivity: 'base' });
@@ -44,9 +60,11 @@
         return h.toString(36);
     }
 
-    const pessoa = texto(document.querySelector('.site-navbar .dropdown-header'));
-    const unidade = texto(document.querySelector('.site-navbar a.nav-link[href="/trocar_unidade_saude"]'));
-    const CHAVE = `${APP_ID}:${resumo(`${pessoa}|${unidade}`)}`;
+    function chavePreferencias() {
+        const pessoa = texto(document.querySelector('.site-navbar .dropdown-header'));
+        const unidade = texto(document.querySelector('.site-navbar a.nav-link[href="/trocar_unidade_saude"]'));
+        return `${APP_ID}:${resumo(`${pessoa}|${unidade}`)}`;
+    }
 
     /* ---------- Estilo ---------- */
 
@@ -151,7 +169,6 @@
         #${ENC_ID} button:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
         @media (max-width:760px){.${APP_ID}-largo .panel-body>.col-5{grid-column:1/-1!important}}
     `;
-    document.head.appendChild(estilo);
 
     const LOGO = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEQAAABQCAYAAACgVNM/AAANCElEQVR42u1ca6wV1RX+1pxz7+UqD9H6aqzVWMQ3DSaiglaraSo/1NRGAV9oK9paRIMKCChoQSKxNqlR0FohYn1jEIoWq1irEeujjdJWxUbxUZCHjwvKfZxzvv7g27jcnTn3nHsP3EtlksnMmdmzZ+1vr73ec4Au2EjmdDyN5DKSm7QvI3mab/N/v5FMdLyU2dulvu3XAYzDNPCSjhu1+2uHpYFCMqc9Cee1pHFbz0B438gwPgBLARysfamu+TaJA8PMrKi9FM5JGknbHjkkyI4FjhNOcPdPcFyyIHrGnNyZR/IpkveRPMsD1lka89sYk0BwkzjBAAwG8IyuD3ac0xSecUvtLgAXRH0OI/ljAOcAaCMJM2O3kREk826P139ex2HihBaSBZJ3ay/oGkkOU9sGHcfpemskgMPvm7qVdsrSCJ5ArfUA2tJIiPrzpWqT0zM7kfyPACPJ20kOIXmTnimQbCK5W62WTq20x+Ekx5P8NckrSfaPwXKyoC/JhzXDfn+YZN9IfhzmwPpH9O7nHaBDupxLHBhT3QyGrZnk2CxQdH6za39zzE06P5hkUW1WRH294p4/pksBcTP4cxEUAxJmdXjK8qnT8hnv2o/XtToHipFsIPmOA+VRkmeSvMe9dz3JPl22ZByxPUmudsQuEkBBRhRJviUAzC2ZIGAnO0Am+3sR6BdlgN6m47juwh2DHHGvOTZv1KyGQfSPllgAZJJ7flIMSPTML11/bQ6M3/gl1tWWaoM7/8TMSgBgZpucLZFE7aozXsxKJBMzmwRgiPpNALQAOMXMRod22xQQpzYTZ2K/CWATgBKAwbIXDiU5HcDhur4OwDvO6OogUzIxs+cBbBDtzQCeSbF3ttBZrTxJqlkiZkb5ECXNWr2ZfQRgjvoqAZgBYDmACQDadH22mW0IfXRupXJnZ/EagF6BMwRETCerkSv5CqlI5ETVA+gPoA7Av83sM83OOAAHAjgJQBFATsd6AI8CuEHtOsPSpkmgW350fZqAKUrbHKAJedPMWjWGUi2EZxBoo6QtgjZZRXKaU5EJycsV6CmQ3EDyp1mOV7VCNcw+yflS5yXZObtGFvA00eY13KiaxFecJplYJpjzkGuXJ7lO11eWM+srBSQC4xHnA3m7Ja82D5Whc2Kn1LLjjEMiff8WyVcjwoaLoG/KQCLJ90n2zopVVAJIBhibdJwQDLwUh5Gi8a2I9kPa45SkAoF7ho45AIsBDDCzgQBmSpaUAIyQsCy4NZ1IG3i3v9oJCSGCBwD8SFqlB4CJZnajgAvvG6HzOgAzReMA0ZyLxpJ0Rsvs4wibY2abROwsXUsA7OmEXG8RtheAGQKqWvWXOCAf1EA8GNMFRtEBsqeeMwCzJEQ3AZira9RYOq12V7kOR5DMS1qPdFJ+rdp+CuA+9dsG4GqSM8ysACBXBShhkA9EYEwKYJhZIYCttmv1HAGMlEbKAxjuJnRVVQLUxR8SkvU6PyJah685lzus13OitR+cri90vNEJXSsjQ651MuPBSGZkaaDQz7kRTc+LVk/7ERVpm/YakLyhjPRe6KLgiRPG88qBkgHIeF2bXwkYkSbKiZas7YaKtIwbwAkk5wjZJSSvJtnbtRtD8kPnVH1K8ha55t6LtTKgTHeg1KUAMlHRMP/M5HJgpIQJbhFtgc4PSI6pyg4heU0GqstJftvZGee5e7O8akzzJXR+bzTAaVGsdJLzYJsitr82Xmrt+Vk6n+XoPM+r53aFKsnTAUyTxPZbAcChAOYp8p2LHDNq1v7HP9Hv4IydLUHbKCfwGpLTzKxFAzCnoXoBaJXJf52ZXR+0SXs+kO6HxFUxojNXqVOZAJioxjkAiwAcDeBCSfai3O3jzKzo9DkAtEh7lCMwgDIiBZQZKb5FQWBMqQYMP3jRaREtxWqcu4PUwRcALjCzdQBeJDkAwBiBNVBZtXr9JoBBJBuDXZLmOMnTDM7hCLH9MIEyjuRqZ7yV1P9UM5tKskfwlrk5ZVfKsHZLHTH8ygFSdByym2IXANDXGUeBE97T7zZx0gKSp5pZcyWgyJqEQGkFcAuAd51nfLeZTZEL3xzLiJSlWYja1NfCm13iPMPXSV6oSHhRHmUryX4pWftmHZdoNstKcWffGMn7oyTTlrio2jSSnEDySZK/J3l0pBGDVhmt9z9C8gfuXbc5oXpuhsOY97kfT+ggR5Dfik51XRZphl9EdsIf3b1KQXnAgRLeP0XtHkxJZwzUc0Fdz0yheajuzc4CJMsO+QrdJM8g+XGG6g3EBl3emAHKE50AJajZsST30Pm7JI8nOV2/73LP76Fn1pM8ieQVavNUOUCcrbQfybNJXkLy+47zEs+G31LHd8i4OdVZfmHQl0WgXB6x/hPOUEvayQGHfbHL34wheYDOl6ntUE3Kow6QffXOd3XtCNkxr+j37SmA1Dmr+/No0l+WEmk3L9tA8vEIlNFRm5+IuCBTHq+QUwKBVzrCrtGa/sD5TZ/o/EL3bB/leknyDZIf6Xyq7t8ZAxK5IKWUlbCa5H7lMvd5B8oTkSC9iuSRJI9VAOnu6P5i5xxmgR18mmsdUdfp3jEk/+m471fOWu7pkmBNboBzlBRPSN7q+jxfz/WLcjlL1O5jl/y6t1I/p0GC0693v32hTguVglIuYuZAKZJ8zHnjPZxWfF2DPIjk/lGf85xiuMDFhAN4j7v3nCiQSiTXJhUmiFoAnAZgieyFeGuUHZNTRLwVwCmKuNcFi7XKaFnYAw1FAH0AnAxgPYAfmtkKM3vDzN4h2WBmBRXsnaUkls8f7ersqpfd65bJKjcAO7WbhnCgNMvvuRPA/ikWYggi5QEMEihDBcrpAAqVpgL0TkTphWDNtgHYYGYfOl8oJ9/oUgC36t0NAJ6U8ZgIhC31ayQXAnhbrktP9f1BNQZcvoq2V0TaZ5FLdicVLpnBurbAXdtdfa50QrkuqkD4isHo3vddV7EUvOt1EZ2jq64OIvkNkntEkbbE2Rc5pz1aHIELPSg1ACTv3vWzCIwnBUZ4R3+S77mcUtp2T0XL2iF8sl60RpL5JZIj45iIBlyv88V62ecpoNR3EpAeGWD8SaZ/AONApUTCtl6m/vsayyuBM9qN+WYEhuJtplOjnkMmSXq3Rmz5mEDJdQKQ9/X74giMpwRGLgWMIsnPXJXRzqF0q9pE1b4yykpO96+JBnly9OyEyOxfHqnsxxyHXFclIAWS/0pxMmMw+mmZBDCaSB6bFj2rKJvnWG6s6/SvCin2VWiwpEGvIfmCivdfjga/UHbM2Mji/YP6H1cFIHsrZxxz3dMVgDE4Gld11c/uwVlxrZh7aZYZ3BYtj8BtV0Wg/K5SDtFy7CW294A/LQs1gPGd9sDoaJwkAHKjy7bf4e5fEg0+LrRbKElfF3Y9d3U0oM+dKkwFxAF6iQtLkOSzyh/XOTBWOjA2uFLNzlVtO8SHROy5gORc/Q6Dul4e50CSA0gOzHIWo2XSEoGaBsiilAkokpwf9e3BKNQUjBTBOrdM1fGraaE7kvsoI3+xYhZ5H+Zz5ZgFB3YaIPNInuXaFrXfL692Lsm7nIccOOO4moIRBXPq5Bk2p2Tt9spIPjVFbf9O8qgMUFpSAPmec8uLDrhCSmmmn6SNJI+vORgZAPUjOYLk+X5ZhHxsJCPStk/F2uaWzx0p9SEJyaOicGYl24bOglFpjZkBSMxsBYAVaWVSqkHbG8AUV2f2rArwzgSwi7zVqWZ2tvNr3k6pZysFm8Fl/p8DcJtzIuNqgRyA5Wb2mqL2BWztLQoiJSka6UzHun92MuhoLbeS1rp3unwl85QodtHitEnPav2urcYh3i1vp5Kwr+4nAP7m3PYXVWy7O4CdATS6vIuf7bX6KnO2S2k+B2ComW2UjCqXmCrVpNKwBpyTcxUEYc2vVohxF6nloJWWyUOOs/9FOYwtTuv8hWSvmlQQbmNAQuKo3vktQT2uidh/UUb2vy0q7n9uuwQjxWY50lUiMuNzsFudTJrsAGlxYPTebsFIAeVABVxWCpyXXDojDPp2tZ2YUgq1/YOREV1rDN/BRYUsoXhmisvLFCVf+vzfgBHXfGUYbrOjOMYqJzeuqqbaZ2tsW8W09V8nuJKIkgymixVRHyXVupcrt2jUM1323e1WZUt9pkFXUbQFFKUz6pVW8HZEl36EvE3XaQTKKAC/xZfl4d1i2+aCKwLlIgDzBcrXExAHSkhdvIAa1ohtl4AE5SNgdupOGrI76PrSDkC68bYDkB2A7ABkByA7AOluzl0H/68j6/NVy7pXocHX9YB0hBCSheAFx85duLc9c0ij+qpmEHmSBWzOuYSth9IN4V7FcwKgoM9SOze5nQQipwTVfQBOxJcJqoq7wOYKwJBz2ai9GrrCO5ea2fBAU5dyCDbnW/asQT8enI7Q0D2WDDYHeajZSqrgzvCBsf/ujkhPV5bzhXL4aqCpw9t/AfMKtS8JX68yAAAAAElFTkSuQmCC';
 
@@ -530,7 +547,7 @@
         }
 
         const filtro = criarFiltro({
-            chave: CHAVE,
+            chave: chavePreferencias(),
             tituloPainel: 'Minhas Opções',
             dicaBusca: 'Setor ou sala',
             setores,
@@ -689,7 +706,7 @@
         }
 
         const filtro = criarFiltro({
-            chave: `${CHAVE}:encaminhar`,
+            chave: `${chavePreferencias()}:encaminhar`,
             tituloPainel: 'Encaminhar Para',
             dicaBusca: 'Setor ou tipo',
             setores,
@@ -726,31 +743,54 @@
 
     /* ---------- Início ---------- */
 
-    const cartoes = [...document.querySelectorAll('#painel-atendimentos-container .categoria-atendimento')];
-    if (cartoes.length) {
-        iniciarLista(cartoes);
-        return;
+    function iniciar() {
+        document.head.appendChild(estilo);
+
+        const cartoes = [...document.querySelectorAll('#painel-atendimentos-container .categoria-atendimento')];
+        if (cartoes.length) {
+            try {
+                iniciarLista(cartoes);
+            } finally {
+                abrirCortina();
+            }
+            return;
+        }
+
+        /*
+         * Na tela de encaminhar, a página recria todo o conteúdo um instante
+         * depois de carregar. Montar antes disso deixaria os botões sem ação,
+         * então espera a recriação (ou 8 s, se ela não acontecer).
+         */
+        const buscarSelect = () => document.querySelector('#app.proximo_atendimento #fila_tipo_atendimento_id');
+        if (!buscarSelect()) {
+            abrirCortina();
+            return;
+        }
+
+        const inicio = Date.now();
+        let montado = null;
+
+        const espera = setInterval(() => {
+            const pronta = !!document.querySelector('#app.proximo_atendimento')?.__vue__;
+            const select = buscarSelect();
+            const limite = Date.now() - inicio;
+
+            if (pronta || limite > 60000) clearInterval(espera);
+
+            if (select && select !== montado && (pronta || limite > 8000)) {
+                montado = select;
+                try {
+                    iniciarEncaminhar(select);
+                } finally {
+                    abrirCortina();
+                }
+            }
+        }, 30);
     }
 
-    /*
-     * Na tela de encaminhar, a página recria todo o conteúdo um instante
-     * depois de carregar. Montar antes disso deixaria os botões sem ação,
-     * então espera a recriação (ou 8 s, se ela não acontecer).
-     */
-    const buscarSelect = () => document.querySelector('#app.proximo_atendimento #fila_tipo_atendimento_id');
-    if (!buscarSelect()) return;
-
-    const inicio = Date.now();
-    let montado = null;
-
-    const espera = setInterval(() => {
-        const pronta = !!document.querySelector('#app.proximo_atendimento')?.__vue__;
-        const select = buscarSelect();
-
-        if (select && select !== montado && (pronta || Date.now() - inicio > 8000)) {
-            montado = select;
-            iniciarEncaminhar(select);
-        }
-        if (pronta || Date.now() - inicio > 60000) clearInterval(espera);
-    }, 100);
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', iniciar, { once: true });
+    } else {
+        iniciar();
+    }
 })();

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - WhatsApp → GLPI
 // @namespace    om30
-// @version      0.9.17
+// @version      0.9.18
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-WhatsApp-GLPI.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-WhatsApp-GLPI.user.js
 // @description  WhatsApp → GLPI: criação imediata sem fila, tratamento de erros, evidências e progresso
@@ -4017,6 +4017,85 @@
         }
     }
 
+    // v0.9.18: RAT do OM30 Visitas.
+    // O app abre o chamado novo já preenchido; esta aba pede o PDF a ele e
+    // coloca no campo de arquivos. Nada é publicado: a pessoa clica em Adicionar.
+    const OM30_VISITAS = 'https://om30visitas.github.io';
+
+    async function attachOm30VisitasPdf(data) {
+        const input = await waitForGlpi('#itil-form input[name="_uploader_filename[]"]');
+        const w = pageWindow();
+        for (let i = 0; i < 100 && !(w.jQuery && w.jQuery(input).data('blueimp-fileupload')); i++) {
+            await glpiSleep(100);
+        }
+
+        const name = String(data.nome || 'RAT.pdf').replace(/[\\/:*?"<>|]+/g, '-');
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([data.pdf], name, { type: 'application/pdf' }));
+        const before = glpiUploadMetadataSnapshot().filenames.length;
+        input.files = transfer.files;
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+
+        // O GLPI só cria o _filename depois que o envio do arquivo termina.
+        for (let i = 0; i < 300; i++) {
+            if (glpiUploadMetadataSnapshot().filenames.length > before) return name;
+            await glpiSleep(100);
+        }
+        throw new Error('O GLPI não confirmou o envio do PDF');
+    }
+
+    function startOm30VisitasReceiver() {
+        const id = new URL(location.href).searchParams.get('id');
+        if (!location.pathname.endsWith('/front/ticket.form.php') || (id && id !== '0')) return;
+        if (isGlpiLoginPage() || isGlpiBackgroundContext()) return;
+
+        let opener = null;
+        try { opener = window.opener; } catch {}
+        if (!opener) return;
+
+        const reply = message => {
+            try { opener.postMessage(message, OM30_VISITAS); } catch {}
+        };
+
+        // O título padrão do aviso diz "NÃO PUBLICAR"; aqui a pessoa deve publicar.
+        const notice = (text, kind) => {
+            const box = ensureGlpiBanner(text, kind);
+            const title = box.querySelector('b');
+            if (title) title.textContent = 'OM30 Visitas';
+            if (kind !== 'info') setTimeout(() => box.remove(), 10000);
+        };
+
+        let received = false;
+        const ask = setInterval(() => reply({ om30: 'glpi-pronto' }), 400);
+        setTimeout(() => clearInterval(ask), 60000);
+        reply({ om30: 'glpi-pronto' });
+
+        window.addEventListener('message', async event => {
+            const data = event.data;
+            if (
+                received ||
+                event.origin !== OM30_VISITAS ||
+                data?.app !== 'om30-formularios' ||
+                data.tipo !== 'rat-pdf' ||
+                !data.pdf?.byteLength
+            ) return;
+
+            received = true;
+            clearInterval(ask);
+
+            try {
+                notice('📎 Anexando o PDF da RAT...', 'info');
+                await attachOm30VisitasPdf(data);
+                reply({ om30: 'glpi-anexado', id: data.id });
+                notice('✅ PDF da RAT anexado. Confira o chamado e clique em Adicionar.', 'success');
+            } catch (error) {
+                console.error('OM30 Visitas: anexo da RAT', error);
+                reply({ om30: 'glpi-falhou', id: data.id });
+                notice('⚠️ Não consegui anexar o PDF. Ele foi baixado: arraste para o chamado.', 'warning');
+            }
+        });
+    }
+
     // v0.8.0:
     // Em páginas normais do GLPI não existe mais automação de chamado.
     // A única exceção é a janela/aba VISÍVEL aberta pelo próprio usuário para login.
@@ -4034,6 +4113,8 @@
                     at: new Date().toISOString()
                 });
             });
+        } else {
+            startOm30VisitasReceiver();
         }
         return;
     }
@@ -13812,5 +13893,5 @@
 
     runOm30IntegrationSelfCheck();
 
-    console.log('✅ OM30 WhatsApp v0.9.17 carregado · reset de evidência + scroll automático + motor silencioso.');
+    console.log('✅ OM30 WhatsApp v0.9.18 carregado · reset de evidência + scroll automático + motor silencioso.');
 })();

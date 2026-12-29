@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Filtro de Atendimentos - Guarujá
 // @namespace    https://om30.com.br/
-// @version      1.4.1
+// @version      1.4.2
 // @description  Mostra somente os setores e salas escolhidos, em ordem, na lista de Atendimentos e na hora de encaminhar.
 // @author       Pedro Sampaio / OM30
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Filtro-Atendimentos-Guaruja.user.js
@@ -68,11 +68,15 @@
 
     /* ---------- Estilo ---------- */
 
+    // Fonte à parte: dentro do <style>, o visual só valeria depois de ela baixar.
+    const fonte = document.createElement('link');
+    fonte.rel = 'stylesheet';
+    fonte.href = 'https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap';
+    (document.head || document.documentElement).appendChild(fonte);
+
     const estilo = document.createElement('style');
     estilo.id = `${APP_ID}-style`;
     estilo.textContent = `
-        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&display=swap');
-
         .${APP_ID}-oculto{display:none!important}
 
         #${BARRA_ID}{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:0 20px 20px 20px;padding:11px 14px;border-radius:14px;background:linear-gradient(135deg,#172033,#111827);color:#cbd5e1;font-family:'Outfit','Segoe UI',Arial,sans-serif;font-size:14px}
@@ -185,6 +189,8 @@
         #${BARRA_ID} .om-achada a:hover{background:#2563eb;color:#fff}
 
         /* Tela da sala: senhas esperando para chamar */
+        /* O sistema só pede a fila depois que o efeito de 0,5 s termina; sem efeito, pede na hora. */
+        #app.atendimento-nao-sequencial .fade-enter-active,#app.atendimento-nao-sequencial .fade-leave-active,#app.atendimento-nao-sequencial .list-item{transition:none!important}
         #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .panel-body{padding:0 24px 24px;border:1px solid rgba(255,255,255,.1);border-radius:18px;overflow:hidden;background:linear-gradient(180deg,#111827 0%,#0b1220 100%);box-shadow:0 18px 44px rgba(15,23,42,.28);color:#e5e7eb;font-family:'Outfit','Segoe UI',Arial,sans-serif}
         #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .container-fluid{padding:0}
         #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .panel-title{margin:0 -24px 20px;padding:15px 24px;background:linear-gradient(135deg,#172033,#111827);border-bottom:1px solid rgba(255,255,255,.08)}

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Filtro de Atendimentos - Guarujá
 // @namespace    https://om30.com.br/
-// @version      1.2.1
+// @version      1.4.0
 // @description  Mostra somente os setores e salas escolhidos, em ordem, na lista de Atendimentos e na hora de encaminhar.
 // @author       Pedro Sampaio / OM30
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Filtro-Atendimentos-Guaruja.user.js
@@ -168,9 +168,71 @@
         #${ENC_ID} .om-destino strong{color:#4ade80;font-weight:600}
         #${ENC_ID} button:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
         @media (max-width:760px){.${APP_ID}-largo .panel-body>.col-5{grid-column:1/-1!important}}
+        #${BARRA_ID} .om-busca{display:flex;gap:7px;margin:0}
+        #${BARRA_ID} .om-busca input{width:150px;height:36px;padding:0 12px;border:1px solid #334155;border-radius:10px;outline:none;background:#0f172a;color:#f8fafc;font:500 13px 'Outfit','Segoe UI',Arial,sans-serif}
+        #${BARRA_ID} .om-busca input:focus{border-color:#60a5fa;box-shadow:0 0 0 3px rgba(96,165,250,.12)}
+        #${BARRA_ID} .om-resultado{flex-basis:100%;display:grid;gap:8px;padding-top:11px;border-top:1px solid rgba(255,255,255,.09)}
+        #${BARRA_ID} .om-resultado[hidden]{display:none}
+        #${BARRA_ID} .om-situacao{display:flex;align-items:center;gap:12px;color:#94a3b8;font-size:13px}
+        #${BARRA_ID} .om-situacao span{flex:1}
+        #${BARRA_ID} .om-situacao.om-falhou{color:#fbbf24}
+        #${BARRA_ID} .om-situacao button{height:28px;padding:0 11px;background:rgba(255,255,255,.08);color:#cbd5e1;font-size:12px}
+        #${BARRA_ID} .om-achada{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding:11px 14px;border:1px solid #263449;border-radius:12px;background:#0f172a}
+        #${BARRA_ID} .om-achada>b{color:#4ade80;font-size:20px;font-weight:700}
+        #${BARRA_ID} .om-achada>div{flex:1;min-width:180px;line-height:1.35}
+        #${BARRA_ID} .om-achada strong{display:block;color:#fff;font-weight:600}
+        #${BARRA_ID} .om-achada small{color:#94a3b8;font-size:12px}
+        #${BARRA_ID} .om-achada a{padding:7px 12px;border-radius:9px;background:rgba(255,255,255,.09);color:#e2e8f0;font-size:12px;font-weight:600;text-decoration:none}
+        #${BARRA_ID} .om-achada a:hover{background:#2563eb;color:#fff}
+
+        /* Tela da sala: senhas esperando para chamar */
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .panel-body{padding:0 24px 24px;border:1px solid rgba(255,255,255,.1);border-radius:18px;overflow:hidden;background:linear-gradient(180deg,#111827 0%,#0b1220 100%);box-shadow:0 18px 44px rgba(15,23,42,.28);color:#e5e7eb;font-family:'Outfit','Segoe UI',Arial,sans-serif}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .container-fluid{padding:0}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .panel-title{margin:0 -24px 20px;padding:15px 24px;background:linear-gradient(135deg,#172033,#111827);border-bottom:1px solid rgba(255,255,255,.08)}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .panel-title .row{display:flex;flex-wrap:nowrap;align-items:center;gap:12px;margin:0}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .panel-title .row::before{content:"";flex:none;width:27px;height:33px;background:var(--om30-logo) center/contain no-repeat}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .panel-title .row::after{display:none}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .panel-title .col-6{flex:0 1 auto;width:auto;max-width:none;margin:0!important;padding:0}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .panel-title .col-6:last-child{flex:none;margin-left:auto!important}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .panel-title h4{margin:0;color:#fff;font:700 19px/1.25 'Outfit','Segoe UI',Arial,sans-serif}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .panel-title .col-6:last-child h4{padding:7px 13px;border-radius:10px;background:rgba(255,255,255,.08);color:#e2e8f0;font-size:13px;font-weight:600}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app>.container-fluid>br,#painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app>.container-fluid>.row+br{display:none}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .form-icons{margin-bottom:16px}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .form-control{height:44px;border:1px solid #334155;border-radius:10px;background:#0f172a;color:#f8fafc;font:500 14px 'Outfit','Segoe UI',Arial,sans-serif}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .form-control::placeholder{color:#7c8ba1}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .form-control:focus{border-color:#60a5fa;box-shadow:0 0 0 3px rgba(96,165,250,.12)}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .row:has(>.col-12>h3){margin:0 0 12px;padding:14px 16px 16px;border:1px solid #263449;border-radius:14px;background:#0f172a}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .col-12{padding:0}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .col-12 br{display:none}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app h3{display:flex;align-items:center;gap:9px;margin:0 0 12px;color:#cbd5e1;font:700 13px/1.3 'Outfit','Segoe UI',Arial,sans-serif;letter-spacing:.05em}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app h3[data-om-total]::after{content:attr(data-om-total);min-width:26px;padding:2px 8px;border-radius:999px;background:#1e293b;color:#94a3b8;font-size:12px;letter-spacing:0;text-align:center}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app h3[data-om-total]:not([data-om-total="0"])::after{background:#dc2626;color:#fff}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .row:has(>.list-item){display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:0}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .row:has(>.list-item)::before,#painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .row:has(>.list-item)::after{display:none}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .list-item{width:auto;max-width:none;margin:0!important;padding:0}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .list-item .btn{display:flex;align-items:center;justify-content:center;min-height:54px;padding:8px 14px;border:0;border-radius:12px;background:#2563eb;color:#fff;font:700 19px 'Outfit','Segoe UI',Arial,sans-serif}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .list-item .btn-warning{background:#fbbf24;color:#1f1300}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .list-item .btn:hover{filter:brightness(1.12)}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .list-item .btn:focus-visible{outline:2px solid #93c5fd;outline-offset:2px}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .list-item .btn[data-om-senha]{justify-content:space-between}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .list-item .btn[data-om-senha]>span{display:none}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .list-item .btn[data-om-senha]::before{content:attr(data-om-senha)}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .list-item .btn[data-om-senha]::after{content:"espera " attr(data-om-espera);position:static;padding:4px 9px;border-radius:8px;background:rgba(0,0,0,.2);font-size:12px;font-weight:600}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .list-item .btn-warning[data-om-senha]::after{background:rgba(0,0,0,.12)}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .placeholder-empty img{display:none}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .row:has(>.col>.placeholder-empty){margin:0}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .col:has(>.placeholder-empty){padding:0}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) #app .placeholder-empty p{margin:0;padding:0!important;color:#7c8ba1;font:500 13px 'Outfit','Segoe UI',Arial,sans-serif}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .btn-default{margin-top:4px;padding:10px 20px;border:0;border-radius:10px;background:#1e293b;color:#cbd5e1;font:600 13px 'Outfit','Segoe UI',Arial,sans-serif}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .btn-default:hover{background:#2b3a52;color:#fff}
+        #painel-atendimento-senhas-container:has(.atendimento-nao-sequencial) .panel-body .container-fluid>.col{padding:0}
     `;
+    // Já no começo, para a tela da sala nascer com o visual novo.
+    (document.head || document.documentElement).appendChild(estilo);
 
     const LOGO = 'data:image/png;base64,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';
+
+    document.documentElement.style.setProperty('--om30-logo', `url(${LOGO})`);
 
     function criarLogo() {
         const img = criar('img');
@@ -483,6 +545,182 @@
         return { id: contador?.dataset.id || nome, nome, titulo, contador, cartao, salas };
     }
 
+    /* ---------- Busca: em que setor está a senha ---------- */
+
+    // "rc 1", "RC-0001" e "RC0001" são a mesma senha; só "1" vale para qualquer sigla.
+    function partesSenha(valor) {
+        const m = normalizar(valor).replace(/[\s-]/g, '').match(/^(\D*)(\d+)$/);
+        return m ? { sigla: m[1], numero: Number(m[2]) } : null;
+    }
+
+    function tempoEspera(criadaEm) {
+        const min = Math.floor((Date.now() - new Date(criadaEm)) / 60000);
+        if (!Number.isFinite(min) || min < 0) return '';
+        return `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+    }
+
+    /*
+     * Usa as mesmas consultas da tela da sala (só leitura: não chama nem
+     * altera nenhuma senha). Uma consulta por tipo, no máximo 4 ao mesmo tempo.
+     */
+    function criarBuscaSenha(setores, estaOculto) {
+        const formulario = criar('form', 'om-busca');
+        const campo = criar('input');
+        campo.type = 'search';
+        campo.placeholder = 'Ex.: RC0001';
+        campo.setAttribute('aria-label', 'Localizar senha');
+        const btBuscar = criar('button', '', 'Localizar senha');
+        btBuscar.type = 'submit';
+        formulario.append(campo, btBuscar);
+
+        const resultado = criar('div', 'om-resultado');
+        resultado.hidden = true;
+        const situacao = criar('div', 'om-situacao');
+        const mensagem = criar('span');
+        mensagem.setAttribute('role', 'status');
+        const btFechar = criar('button', '', 'Fechar');
+        situacao.append(mensagem, btFechar);
+        const achadas = criar('div');
+        achadas.style.cssText = 'display:grid;gap:8px';
+        resultado.append(situacao, achadas);
+
+        const tiposPorSetor = new Map();
+        let atual = null;
+
+        async function ler(url, sinal) {
+            const limite = new AbortController();
+            const parar = () => limite.abort();
+            const relogio = setTimeout(parar, 15000);
+            sinal.addEventListener('abort', parar);
+            try {
+                const resposta = await fetch(url, {
+                    credentials: 'same-origin',
+                    cache: 'no-store',
+                    signal: limite.signal,
+                    headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+                });
+                if (!resposta.ok) throw new Error(`HTTP ${resposta.status}`);
+                const dados = await resposta.json();
+                if (!Array.isArray(dados)) throw new Error('Resposta inesperada');
+                return dados;
+            } finally {
+                clearTimeout(relogio);
+                sinal.removeEventListener('abort', parar);
+            }
+        }
+
+        async function procurarNoSetor(setor, alvo, sinal) {
+            const sala = setor.salas[0].id;
+            if (!tiposPorSetor.has(setor.id)) {
+                tiposPorSetor.set(setor.id, await ler(`/atendimentos/local/tipos_atendimento_nao_sequencial/${sala}`, sinal));
+            }
+            for (const tipo of tiposPorSetor.get(setor.id)) {
+                const fila = await ler(`/atendimentos/fila_nao_sequencial/${sala}/${tipo.id}`, sinal);
+                if (sinal.aborted) return;
+                fila.forEach(item => {
+                    const p = partesSenha(item.senha);
+                    if (p && p.numero === alvo.numero && (!alvo.sigla || p.sigla === alvo.sigla)) {
+                        mostrarAchada(setor, tipo, item);
+                    }
+                });
+            }
+        }
+
+        function mostrarAchada(setor, tipo, item) {
+            const linha = criar('div', 'om-achada');
+            const espera = tempoEspera(item.created_at);
+            const onde = criar('div');
+            onde.append(
+                criar('strong', '', setor.nome),
+                criar('small', '', [
+                    tipo.nome,
+                    espera && `espera ${espera}`,
+                    estaOculto(setor) && 'setor oculto na sua lista'
+                ].filter(Boolean).join(' • '))
+            );
+            linha.append(criar('b', '', item.senha), onde);
+            [...setor.salas].sort(comparar).forEach(sala => {
+                const link = criar('a', '', sala.nome);
+                link.href = sala.link.href;
+                link.title = `Abrir ${sala.nome}`;
+                linha.append(link);
+            });
+            achadas.append(linha);
+        }
+
+        function avisar(textoAviso, falhou = false) {
+            resultado.hidden = false;
+            mensagem.textContent = textoAviso;
+            situacao.classList.toggle('om-falhou', falhou);
+        }
+
+        async function buscar() {
+            atual?.abort();
+            achadas.replaceChildren();
+
+            const alvo = partesSenha(campo.value);
+            if (!alvo) {
+                avisar('Digite a senha com o número, por exemplo RC0001 ou só 1.', true);
+                campo.focus();
+                return;
+            }
+
+            const controle = atual = new AbortController();
+            const nome = campo.value.trim().toUpperCase();
+            // Setores com gente esperando primeiro: é onde a senha costuma estar.
+            const fila = setores.filter(s => s.salas.length)
+                .sort((a, b) => (parseInt(texto(b.contador), 10) || 0) - (parseInt(texto(a.contador), 10) || 0));
+            const total = fila.length;
+            const falhas = [];
+            let feitos = 0;
+
+            const progresso = () => avisar(`Procurando ${nome}... ${feitos} de ${total} setores`);
+            progresso();
+
+            await Promise.all(Array.from({ length: 4 }, async () => {
+                while (fila.length && !controle.signal.aborted) {
+                    const setor = fila.shift();
+                    try {
+                        await procurarNoSetor(setor, alvo, controle.signal);
+                    } catch (erro) {
+                        if (controle.signal.aborted) return;
+                        console.warn('[OM30] Setor não respondeu à busca:', setor.nome, erro);
+                        falhas.push(setor.nome);
+                    }
+                    if (controle.signal.aborted) return;
+                    feitos++;
+                    progresso();
+                }
+            }));
+            if (controle.signal.aborted) return;
+
+            const n = achadas.children.length;
+            const aviso = falhas.length
+                ? ` Não foi possível consultar: ${falhas.join(', ')}. Tente de novo.`
+                : '';
+            if (n) {
+                avisar(`${n === 1 ? '1 senha encontrada' : `${n} senhas encontradas`} para "${nome}".${aviso}`, !!aviso);
+            } else if (aviso) {
+                avisar(`${nome} não apareceu nos setores consultados.${aviso}`, true);
+            } else {
+                avisar(`${nome} não está em nenhuma fila desta unidade. Pode já ter sido concluída.`, true);
+            }
+        }
+
+        formulario.addEventListener('submit', e => {
+            e.preventDefault();
+            buscar();
+        });
+        btFechar.addEventListener('click', () => {
+            atual?.abort();
+            resultado.hidden = true;
+            campo.value = '';
+            campo.focus();
+        });
+
+        return { formulario, resultado };
+    }
+
     function iniciarLista(cartoes) {
         const container = cartoes[0].parentElement;
         const setores = cartoes.map(lerSetor);
@@ -502,7 +740,8 @@
         const info = criar('div', 'om-info');
         const btTudo = criar('button', 'om-sec');
         const btEscolher = criar('button', '', 'Escolher opções');
-        barra.append(criarLogo(), info, btTudo, btEscolher);
+        const busca = criarBuscaSenha(setores, setor => setorOculto(setor));
+        barra.append(criarLogo(), info, busca.formulario, btTudo, btEscolher, busca.resultado);
         container.parentElement.insertBefore(barra, container);
 
         const pendentes = setor => parseInt(texto(setor.contador), 10) || 0;
@@ -741,6 +980,37 @@
         if (marcado) setoresEl.scrollTop = marcado.offsetTop - setoresEl.offsetTop - 60;
     }
 
+    /* ---------- Tela 3: sala, com as senhas para chamar ---------- */
+
+    /*
+     * O sistema redesenha esta tela sozinho. Aqui só entram estilo e atributos
+     * extras: os botões, os links e a ordem da fila continuam os dele.
+     */
+    function iniciarSala(area) {
+        function definir(el, nome, valor) {
+            if (valor === null) el.removeAttribute(nome);
+            else if (el.getAttribute(nome) !== valor) el.setAttribute(nome, valor);
+        }
+
+        function decorar() {
+            area.querySelectorAll('.list-item a.btn').forEach(bt => {
+                // "RC0001 - 00:22" -> senha e tempo. Outro texto (ex.: "Aguarde...") fica como está.
+                const partes = texto(bt).match(/^(.+) - (\d{2,}:\d{2})$/);
+                definir(bt, 'data-om-senha', partes ? partes[1] : null);
+                definir(bt, 'data-om-espera', partes ? partes[2] : null);
+            });
+
+            area.querySelectorAll('.atendimento-nao-sequencial h3').forEach(h3 => {
+                const bloco = h3.closest('.row');
+                const carregou = bloco.querySelector('.list-item, .placeholder-empty');
+                definir(h3, 'data-om-total', carregou ? String(bloco.querySelectorAll('.list-item').length) : null);
+            });
+        }
+
+        new MutationObserver(decorar).observe(area, { childList: true, characterData: true, subtree: true });
+        decorar();
+    }
+
     /* ---------- Início ---------- */
 
     function iniciar() {
@@ -764,6 +1034,8 @@
         const buscarSelect = () => document.querySelector('#app.proximo_atendimento #fila_tipo_atendimento_id');
         if (!buscarSelect()) {
             abrirCortina();
+            const area = document.querySelector('#atendimento_container');
+            if (area?.querySelector('.atendimento-nao-sequencial')) iniciarSala(area);
             return;
         }
 

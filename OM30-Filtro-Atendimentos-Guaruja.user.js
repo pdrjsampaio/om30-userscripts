@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         OM30 - Filtro de Atendimentos - Guarujá
 // @namespace    https://om30.com.br/
-// @version      1.4.0
+// @version      1.4.1
 // @description  Mostra somente os setores e salas escolhidos, em ordem, na lista de Atendimentos e na hora de encaminhar.
 // @author       Pedro Sampaio / OM30
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Filtro-Atendimentos-Guaruja.user.js
@@ -79,7 +79,6 @@
         #${BARRA_ID} img{width:22px;height:27px;object-fit:contain}
         #${BARRA_ID} .om-info{flex:1;min-width:180px;line-height:1.35}
         #${BARRA_ID} .om-info strong{color:#fff;font-weight:600}
-        #${BARRA_ID} .om-aviso{color:#fbbf24}
         #${BARRA_ID} button{height:36px;padding:0 15px;border:0;border-radius:10px;background:#2563eb;color:#fff;font:600 13px 'Outfit','Segoe UI',Arial,sans-serif;cursor:pointer}
         #${BARRA_ID} button.om-sec{background:rgba(255,255,255,.09);color:#e2e8f0}
         #${BARRA_ID} button:hover{filter:brightness(1.12)}
@@ -765,12 +764,6 @@
                 filtro.mostrandoTudo() ? 'Mostrando todas. Sua seleção: ' : 'Mostrando ',
                 criar('strong', '', `${filtro.total - ocultas} de ${filtro.total} opções`)
             );
-
-            const esperando = setores.filter(setorOculto).reduce((n, s) => n + pendentes(s), 0);
-            if (esperando && !filtro.mostrandoTudo()) {
-                info.append(criar('div', 'om-aviso',
-                    `${esperando} senha${esperando > 1 ? 's' : ''} aguardando em setores ocultos`));
-            }
         }
 
         function aplicar() {

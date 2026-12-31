@@ -25,7 +25,7 @@ Scripts do Tampermonkey que melhoram o Saúde Simples e o GLPI. Depois de instal
 | Ausentes | Ausentes do acolhimento e da fila médica, com devolução da mesma senha | [Instalar](https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Ausentes-Acolhimento.user.js) |
 | Fila Médica | Fila com risco, tempo de espera e retorno, incluindo o profissional do retorno | [Instalar](https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Fila-Medica-Risco-Retorno.user.js) |
 | Procedimentos PA | Procedimentos, SADT e assinatura digital no **Pronto Atendimento** | [Instalar](https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Procedimentos-PA.user.js) |
-| Procedimentos | Procedimentos na **Atenção Básica** (ambulatorial) | [Instalar](https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Procedimentos.user.js) |
+| Procedimentos USAFA/UBS | Procedimentos nas **USAFAs e UBSs** (Atenção Básica) | [Instalar](https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Procedimentos.user.js) |
 | Rascunho de Evolução | Anotações por paciente durante o atendimento | [Instalar](https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Rascunho-Evolucao.user.js) |
 
 ## Controle de Salas
@@ -69,10 +69,9 @@ Os instaladores e os scripts baixam arquivos daqui. **Não mova nem renomeie nad
 | Pasta ou arquivo | Para que serve |
 |---|---|
 | `cotia/` | Scripts de Cotia; `cotia/pacotes/` é o que o instalador de Cotia baixa |
-| `om30-scripts/procedimentos/` | Conteúdo que o script Procedimentos carrega |
+| `om30-scripts/procedimentos/` | Conteúdo que o script Procedimentos USAFA/UBS carrega |
 | `tampermonkey/` | Configuração usada ao preparar um computador novo |
 | `triax/firefox/` | Extensão Triax para Firefox e o arquivo de atualização dela |
-| `OM30-Preencher-Profissional.meta.js` | Avisa da versão nova os computadores com o Preencher Profissional 4.22 a 4.27 |
 
 ## Publicar uma versão nova
 

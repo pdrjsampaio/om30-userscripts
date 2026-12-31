@@ -1,8 +1,10 @@
 // ==UserScript==
 // @name         OM30 - Procedimentos
+// @name:pt-BR   OM30 - Procedimentos USAFA/UBS
+// @name:pt      OM30 - Procedimentos USAFA/UBS
 // @namespace    https://om30.com.br/
-// @version      1.1.1
-// @description  Carregador automático e silencioso do OM30 - Procedimentos.
+// @version      1.1.2
+// @description  Procedimentos nas USAFAs e UBSs (Atenção Básica). Para o Pronto Atendimento, use o Procedimentos PA.
 // @author       Pedro Sampaio - Samp
 // @match        https://guarujahomolog.saudesimples.net/ambulatorial/atencao_basica/atendimentos/*
 // @match        https://guaruja.saudesimples.net/ambulatorial/atencao_basica/atendimentos/*

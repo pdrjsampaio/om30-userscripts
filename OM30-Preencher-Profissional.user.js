@@ -1,10 +1,10 @@
 // ==UserScript==
 // @name         Preencher Profissional - Saúde Simples
 // @namespace    saudesimples-guaruja
-// @version      4.29
+// @version      4.30
 // @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Preencher-Profissional.user.js
 // @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Preencher-Profissional.user.js
-// @description  Lê a Ficha de Cadastro (AcroForm ou PDF assinado/achatado) ou os dados colados em texto, preenche o profissional, deduz órgão de classe pelo CBO e consulta CNS/CNES pelo CPF.
+// @description  Lê a Ficha de Cadastro (AcroForm, PDF assinado/achatado, escaneada ou foto) ou os dados colados em texto, preenche o profissional, deduz órgão de classe pelo CBO e consulta CNS/CNES pelo CPF.
 // @author       Pedro Sampaio
 // @match        https://guaruja.saudesimples.net/profissionais/new*
 // @match        https://*.saudesimples.net/profissionais/new*
@@ -20,6 +20,8 @@
 
 (function () {
   'use strict';
+
+  const VERSAO = (typeof GM_info !== 'undefined' && GM_info.script && GM_info.script.version) || '4.30';
 
   const CONFIG = {
     tipoCadastroPadrao: 'PADRÃO',
@@ -211,11 +213,145 @@
     l=linha(/Aut[oô]nomo/i); if(l){const a=it(l,/^Aut[oô]nomo$/i); if(a&&l.items.some(i=>ehMarcaPdf(i.s)&&i.x<a.x&&(a.x-i.x)<=35)) mark('Autônomo');}
   }
 
-  /* ---------- lê AcroForm normal; fallback só se a ficha foi achatada pela assinatura ---------- */
+  /* ---------- PDF "impresso": letras com código embaralhado (4.30) ---------- */
+  // Impressoras de PDF gravam cada letra como um desenho, sem dizer que letra é. O contorno, porém, é o da
+  // Arial, ponto a ponto. Aqui cada desenho vira letra pela impressão digital do contorno: ou é idêntico, ou
+  // não vale. Não há "leitura" de imagem e não há palpite. Tabela: letra + resumo do contorno (normal e negrito).
+  const CONTORNOS = new Map('!w9g2df "1ykzfvl #1n9pkwn $1ecw2v3 %zokmkv &1omxrpv \'sxvd9k (1d2qlk0 )1g9zrfm *himbt5 +11kclmz ,12i3wd7 -1jleoxd .1mugr5t /aqesr2 01tdd59c 1bs53n0 2t910k4 316orzvy 41ohw3m6 5k6ei35 61d9mzrd 729bc5m 83stlc8 9zejqn4 :13238dn ;15bnum1 <kp9oyp =w721d7 >tx4hr ?16g2cyw @15cxll4 Akuak0z B1tq2bl9 C27lgg0 D10zh447 E4ltgp3 F8ta92z Gmqll4v H1811fgj I17pndm5 J1y3jpll K5ysawt L1mk5pe5 M1rwrpkq N19yq6s9 O1hqd4if P1vyjlcv Q19tqcao R1oo3x8n S1yujpxd T6dkkv9 U1fh4m99 Vu5jafe Wurxbf7 Xvcwoye Y2onqes Zuopg0m [kxcw5 \\1xt16sa ]17msyn1 ^1bvrcbz _1u88rm7 `gqbkzi a1igocab b16ioohl c192qky0 d15vb1at e19aeod7 f1l81o38 g1iyhjdn hgnhznl i1769pv jzh37ox k19eflnw l1dy9l6b muj7knk n1f7whdu o71uhk2 p161hx6w qovm450 rw29fy3 s3koqcz t7v3vmm u1ui0otd v10d0x2 w1v9eche x1fyu0gd yicpcy za1uev3 {1mpve7v |gj61yf }11hvh9w ~gu2599 Áj9tzf À1t1jdha Â15vmizy Ã13bss0q Ç3s53qh É1u6gy8g Ê1ir1hpr Í10b46qx Óq39j6l Ôn9enjw Õ7qgsue Ú9ks4lc Ü1nxkqdf Ñhno5co á12g58j6 àvo5awk â1aow174 ãmznkm7 çwxebfm é2sonsy êroph1 í1vhcc7s óethonh ô1asffed õwj6c5x ú1bu6kg0 üx94l0v ñs7cgrp º1rjyzu2 ªrfbnbx °1tyge1q –3droe7 —1mblj1b “174z0pk ”1bilbgt ‘nm0jgc ’11wlbxm •1qwrs4z ²1dm9eh ³1pyx7k4 §1g9k52j !18zhaau "oel46d #15e4n4n $1ip859f %1w4kboj &wjtwnn \'rfnh95 (1fucwjn )p6yd1r *1t381ga +15x8i3n ,rvfezl -5n7cgf .71n5xt /ghr83r 018hcya 1oy6c7f 21reh6l6 319zoruq 41htahfe 51769ixe 6s3hpqa 71dtb7sp 899iyrk 96ossth :uak6cv ;uc0vv0 <1njdoq7 =wfxth7 >1clc81q ?18xeumn @17xhxkg Ayncsa0 B184l5by Cswj9h5 Dvowjcz E1deynnf Fl28289 G1aytv5m Ha0i4s7 I19sdt7r J16bj9s K1p4ov7o L1y049tp Ma7x301 N16hqleo O1j56ima P1bm2rtg Q1vx59ha Rwx0bdf S168irbt T1ng73s3 U1n6mp1t Vm4nit W1x2qh5r Xwcg29j Y1ybuqhk Z1sezo8t [1bnhwb3 \\1yfc9w9 ]n3pbeh ^woj30 _1vxq0v `gh1ow0 aynaly4 b70kteg cjnyqd6 d1dssj7h e1t05rcd fcu0myo gohfpwg hr48bpm i1qgv2y7 j1nv8xno kqo0mr3 lywpnhr m173dxy7 nrsbgbu o16m619s p1maz1ei qhdtd0b r12km4wq s1xx4n7d t7rhju1 u10jr5e4 vqm4mx7 w1eof3t2 xlol2fp y1gtfwot zg6t5q9 {10jxgqw |s2lciv }54yzxg ~qbbb2i Áirdqnj Ànih44y Â1wlznoi Ã2phok4 Çhfd8hj É1vr18m2 Ê1p1312 Í1a8zmnl Ó7wxi12 Ôzj28kb Õr1l43k Ú175yj3o Ü40ywmf Ñ1dmiady á6y478a àlb3es0 âutpe96 ã14bjpjb çhrxcnw ézxl19m ê1y6ea6x í5o4qn2 ókb0lis ô1ownega õ13myv4v úoqxwlr üyprv2m ñrtaz17 º1nrb7e8 ª11mhckk °1mdoju9 –1n5f0u5 —gwfmv3 “1by79if ”bmtd6e ‘v7krqz ’761fyy •1on52t6 ²x6hew3 ³r25shk §1yn10oo'.split(' ').map(x => [parseInt(x.slice(1), 36), x[0]]));
+  function letraDoDesenho(proc) {
+    const O = pdfjsLib.OPS, pts = new Set(); let k = [1, 0, 0, 1, 0, 0], outro = false;
+    const p = (x, y) => pts.add(Math.floor((k[0] * x + k[2] * y + k[4]) * 2048 + 0.25) + ',' + Math.floor((k[1] * x + k[3] * y + k[5]) * 2048 + 0.25));
+    proc.fnArray.forEach((fn, i) => {
+      const a = proc.argsArray[i];
+      if (fn === O.transform) k = pdfjsLib.Util.transform(k, a);
+      else if (/^paint/.test(Object.keys(O).find(n => O[n] === fn) || '')) outro = true;
+      else if (fn === O.constructPath) {
+        const c = a[1]; let j = 0;
+        a[0].forEach(op => {
+          if (op === O.moveTo || op === O.lineTo) { p(c[j], c[j + 1]); j += 2; }
+          else if (op === O.curveTo) { p(c[j + 4], c[j + 5]); j += 6; }
+          else if (op === O.curveTo2 || op === O.curveTo3) { p(c[j + 2], c[j + 3]); j += 4; }
+          else if (op === O.rectangle) { const [x, y, w, h] = [c[j], c[j + 1], c[j + 2], c[j + 3]]; p(x, y); p(x + w, y); p(x, y + h); p(x + w, y + h); j += 4; }
+        });
+      }
+    });
+    if (!pts.size) return outro ? '\uFFFD' : ' ';
+    const s = [...pts].map(x => x.split(',').map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]).map(x => x.join(',')).join(';');
+    let v = 0; for (let i = 0; i < s.length; i++) v = (Math.imul(v, 31) + s.charCodeAt(i)) >>> 0;
+    return CONTORNOS.get(v) || '\uFFFD';
+  }
+  async function textosPeloDesenho(page) {
+    const O = pdfjsLib.OPS, X = pdfjsLib.Util.transform, ol = await page.getOperatorList();
+    const itens = []; let atual = null, pulou = false;
+    let ctm = [1, 0, 0, 1, 0, 0], tm = ctm, lm = ctm, fonte = null, corpo = 1, letras = null, esp = 0, espPal = 0, hz = 1;
+    const pilha = [], cache = new Map();
+    const abrirFonte = id => {
+      if (!cache.has(id)) {
+        const f = page.commonObjs.has(id) ? page.commonObjs.get(id) : null;
+        const procs = f && f.isType3Font && f.charProcOperatorList;
+        const lidas = new Map();
+        cache.set(id, procs ? { f, ler: g => {
+          const c = g.operatorListId;
+          if (!lidas.has(c)) lidas.set(c, procs[c] ? letraDoDesenho(procs[c]) : ' ');
+          return lidas.get(c);
+        } } : null);
+      }
+      letras = cache.get(id);
+    };
+    const por = (ch, larg) => {
+      const m = X(ctm, tm), x = m[4], y = m[5], tam = corpo * Math.hypot(m[0], m[1]);
+      const passo = atual ? x - atual.ini : 0;   // de um começo de letra ao outro: nenhuma letra passa de 1 corpo
+      if (!atual || Math.abs(y - atual.y) > 0.3 || Math.abs(tam - atual.tam) > 0.02 || passo < 0 || passo > 1.3 * tam
+        || (pulou && /:\s*$/.test(atual.s)) || (ch !== ' ' && /\s\s$/.test(atual.s))) {
+        if (ch === ' ') { pulou = false; return; }
+        atual = { s: '', x, y, w: 0, tam, ini: x, larg: 0 }; itens.push(atual);
+      } else if (atual.larg && passo - atual.larg > 0.2 * tam && ch !== ' ' && !/\s$/.test(atual.s)) atual.s += ' ';
+      pulou = false;
+      atual.s += ch; atual.ini = x; atual.w = x - atual.x;
+      atual.larg = Math.abs(larg - 1) < 0.001 ? 0 : larg * tam;   // largura 1 = não informada
+    };
+    ol.fnArray.forEach((fn, i) => {
+      const a = ol.argsArray[i];
+      if (fn === O.save || fn === O.paintFormXObjectBegin) { pilha.push([ctm, letras, corpo, esp, espPal, hz]); if (fn !== O.save && a && a[0]) ctm = X(ctm, a[0]); }
+      else if (fn === O.restore || fn === O.paintFormXObjectEnd) { if (pilha.length) [ctm, letras, corpo, esp, espPal, hz] = pilha.pop(); }
+      else if (fn === O.transform) ctm = X(ctm, a);
+      else if (fn === O.beginText) { tm = lm = [1, 0, 0, 1, 0, 0]; pulou = true; }
+      else if (fn === O.setTextMatrix) { tm = lm = Array.from(a.length === 6 ? a : a[0]); pulou = true; }
+      else if (fn === O.moveText) { tm = lm = X(lm, [1, 0, 0, 1, a[0], a[1]]); pulou = true; }
+      else if (fn === O.setCharSpacing) esp = a[0];
+      else if (fn === O.setWordSpacing) espPal = a[0];
+      else if (fn === O.setHScale) hz = a[0] / 100;
+      else if (fn === O.setFont) { abrirFonte(a[0]); corpo = a[1]; }
+      else if (fn === O.showText && letras) {
+        for (const g of a[0]) {
+          let anda;
+          if (typeof g === 'number') anda = -g * corpo / 1000;
+          else if (g) {
+            anda = g.width * letras.f.fontMatrix[0] * corpo + esp + (g.isSpace ? espPal : 0);
+            por(letras.ler(g), g.width * letras.f.fontMatrix[0]);
+          } else continue;
+          tm = X(tm, [1, 0, 0, 1, anda * hz, 0]);
+        }
+      }
+    });
+    itens.forEach(t => { t.s = t.s.replace(/\s+/g, ' ').trim(); if (t.s === '\uFFFD') t.s = '\uE000'; });   // desenho sozinho = marca do quadrinho
+    return itens.filter(t => t.s);
+  }
+
+  /* ---------- UF: vale o que está ESCRITO na folha (4.30) ---------- */
+  // O pdf.js devolve o item da lista pelo índice guardado (/I). Em várias fichas esse índice ficou no
+  // 1º da lista (AC) com "SP" escrito no campo: era daí que vinha o Acre. Aqui lemos o texto desenhado.
+  async function textosVisiveis(page) {
+    const vis = new Map();
+    try {
+      const O = pdfjsLib.OPS;
+      const ol = await page.getOperatorList({ annotationMode: pdfjsLib.AnnotationMode.ENABLE });
+      let id = null;
+      ol.fnArray.forEach((fn, i) => {
+        const a = ol.argsArray[i];
+        if (fn === O.beginAnnotation) { id = a[0]; vis.set(id, ''); }
+        else if (fn === O.endAnnotation) id = null;
+        else if (id && fn === O.showText)
+          vis.set(id, vis.get(id) + a[0].map(g => typeof g === 'number' ? (g < -200 ? ' ' : '') : ((g && g.unicode) || '')).join(''));
+      });
+    } catch (e) { console.warn('[Preencher] texto visível dos campos indisponível', e); }
+    return vis;
+  }
+  function valorDaLista(a, visiveis) {
+    if (visiveis.has(a.id)) return visiveis.get(a.id).replace(/\s+/g, ' ').trim();
+    return (Array.isArray(a.fieldValue) ? a.fieldValue.join(' ') : String(a.fieldValue || '')).trim();
+  }
+
+  // Há fichas com dois campos "UF3" (RG e conselho) e nenhum "UF2". O nome não diz de quem é a UF;
+  // a LINHA diz: UF na linha do RG é do RG, na linha do conselho é do conselho.
+  const LINHA_DA_UF = [
+    ['UF1', /munic.*nasc|nacionalidade/],
+    ['UF2', /^rg$|identidade|emissao/],
+    ['UF3', /conselho|cbo/]
+  ];
+  function distribuirUfs(ufs, vizinhos, campos) {
+    if (!ufs.length) return;
+    const meio = r => (r[1] + r[3]) / 2;
+    const certo = {}, semLinha = [];
+    ufs.forEach(u => {
+      const linha = vizinhos.filter(v => Math.abs(meio(v.rect) - meio(u.rect)) <= 8).map(v => norm(v.nome));
+      const dono = LINHA_DA_UF.find(([, re]) => linha.some(n => re.test(n)));
+      if (dono) certo[dono[0]] = u.valor; else semLinha.push(u);
+    });
+    semLinha.forEach(u => { if (!(u.nome in certo)) certo[u.nome] = u.valor; });
+    ufs.forEach(u => { delete campos[u.nome]; });
+    Object.assign(campos, certo);
+  }
+
+  /* ---------- lê AcroForm normal; fallback se a ficha foi achatada pela assinatura ou é imagem ---------- */
   async function lerFormulario(file) {
+    const campos = {}, marcados = [];
+    if (ehImagem(file)) {
+      await lerImagens([l => telaDoArquivo(file, l)], campos, marcados);
+      return { campos, marcados, imagem: true };
+    }
     await prepararWorker();
     const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-    const campos = {}, marcados = [];
     let teveCampoUtil = false;
     let textosFallback = [];
 
@@ -230,14 +366,16 @@
         w: Number(it.width || 0)
       }));
       textosFallback = textosFallback.concat(textos);
+      const visiveis = await textosVisiveis(page);
+      const ufs = [], vizinhos = [];
 
       anns.filter(a => a.subtype === 'Widget').forEach(a => {
         const nome = (a.fieldName || '').trim();
         if (a.fieldType === 'Tx' || a.fieldType === 'Ch') {
-          if (a.fieldValue != null && a.fieldValue !== '') {
-            campos[nome] = String(a.fieldValue).trim();
-            teveCampoUtil = true;
-          }
+          const valor = a.fieldType === 'Ch' ? valorDaLista(a, visiveis) : String(a.fieldValue == null ? '' : a.fieldValue).trim();
+          if (/^uf\d*$/i.test(nome)) ufs.push({ nome: nome.toUpperCase(), rect: a.rect, valor });
+          else vizinhos.push({ nome, rect: a.rect });
+          if (valor) { campos[nome] = valor; teveCampoUtil = true; }
         } else if (a.fieldType === 'Btn') {
           const fv = a.fieldValue;
           const on = fv && fv !== 'Off' && (a.buttonValue === fv || a.exportValue === fv || a.checkBox);
@@ -248,6 +386,7 @@
         }
         // fieldType === 'Sig' NÃO conta como formulário de cadastro útil.
       });
+      distribuirUfs(ufs, vizinhos, campos);
     }
 
     // A assinatura digital costuma deixar apenas um Widget /Sig e achatar os demais valores.
@@ -262,10 +401,180 @@
       }
     }
 
-    if (!Object.keys(campos).length) {
-      throw new Error('Não consegui ler os dados da ficha. Selecione a Ficha de Cadastro de Profissional original ou assinada em PDF.');
+    // Texto embaralhado (ficha impressa em PDF): reconhece cada letra pelo contorno exato.
+    if (!campos['Nome Completo'] && !campos['CPF1']) {
+      const letras = [], c = {}, m = [];
+      for (let p = 1; p <= pdf.numPages; p++) letras.push(...await textosPeloDesenho(await pdf.getPage(p)));
+      extrairFichaAchatada(letras, c, m);
+      if ((c['Nome Completo'] || c['CPF1']) && !Object.values(c).some(v => String(v).includes('\uFFFD'))) {   // letra desconhecida: não usa
+        Object.keys(campos).forEach(k => delete campos[k]);
+        Object.assign(campos, c); marcados.splice(0, marcados.length, ...m);
+      }
     }
-    return { campos, marcados };
+
+    // Nem campo nem texto: a folha foi escaneada. Lê a imagem das páginas.
+    let imagem = false;
+    if (!campos['Nome Completo'] && !campos['CPF1']) {
+      const telas = [];
+      for (let p = 1; p <= Math.min(pdf.numPages, 3); p++) telas.push(async l => telaDaPagina(await pdf.getPage(p), l));
+      await lerImagens(telas, campos, marcados);
+      imagem = true;
+    }
+    return { campos, marcados, imagem };
+  }
+
+  /* ---------- ficha ESCANEADA ou foto (4.30) ---------- */
+  // OCR dentro do próprio navegador: a ficha não é enviada para lugar nenhum. Só baixa o leitor, e só
+  // quando aparece uma imagem. Lê texto digitado/impresso; letra de mão não é confiável.
+  const OCR = {
+    lib: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js',
+    integridade: 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F',
+    opcoes: {
+      workerPath: 'https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/worker.min.js',
+      corePath: 'https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1',
+      langPath: 'https://cdn.jsdelivr.net/npm/@tesseract.js-data/por@1.0.0/4.0.0_best_int'
+    },
+    // [largura, modo]: cada passada enxerga linhas diferentes. As seguintes só rodam se faltou campo.
+    passadas: [[1500, '11'], [1800, '3'], [2400, '3']]
+  };
+  function ehImagem(f) { return /^image\//.test(f.type || '') || /\.(jpe?g|png|webp|bmp)$/i.test(f.name || ''); }
+  function novaTela(w, h) {
+    const t = document.createElement('canvas'); t.width = Math.round(w); t.height = Math.round(h);
+    const c = t.getContext('2d', { willReadFrequently: true }); c.fillStyle = '#fff'; c.fillRect(0, 0, t.width, t.height);
+    return t;
+  }
+  async function telaDaPagina(page, largura) {
+    const vp = page.getViewport({ scale: largura / page.getViewport({ scale: 1 }).width });
+    const t = novaTela(vp.width, vp.height);
+    // 'print' desenha mesmo com a aba em segundo plano; no modo normal o navegador pausa e a leitura trava.
+    await page.render({ canvasContext: t.getContext('2d'), viewport: vp, intent: 'print' }).promise;
+    return t;
+  }
+  async function telaDoArquivo(file, largura) {
+    const img = await createImageBitmap(file);
+    const k = largura / img.width;
+    const t = novaTela(img.width * k, img.height * k);
+    t.getContext('2d').drawImage(img, 0, 0, t.width, t.height);
+    return t;
+  }
+  let ocrPromise = null;
+  function prepararOcr() {
+    if (!ocrPromise) ocrPromise = (async () => {
+      const r = await fetch(OCR.lib, { integrity: OCR.integridade });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const mod = { exports: {} };
+      new Function('module', 'exports', await r.text())(mod, mod.exports);
+      const w = await mod.exports.createWorker('por', 1, Object.assign({
+        logger: m => { if (m.status === 'recognizing text') status('Lendo imagem... ' + Math.round(m.progress * 100) + '%'); }
+      }, OCR.opcoes));
+      return w;
+    })().catch(e => { ocrPromise = null; console.error('[OCR]', e); throw new Error('Leitor de imagem não carregou. Tente de novo.'); });
+    return ocrPromise;
+  }
+  async function lerImagens(telas, campos, marcados) {
+    status('Lendo imagem...');
+    const ocr = await prepararOcr();
+    const FALTA = ['Nome Completo', 'CPF1', 'NASC1', 'Município de Nascimento', 'UF1', 'RG', 'UF2', 'Email', 'CELULAR',
+      'Endereço Completo', 'Bairro', 'Cidade', 'CEP1', 'Função CBO', 'N do Conselho', 'UF3', 'Grau de Escolaridade'];
+    for (const desenhar of telas) {
+      for (const [largura, modo] of OCR.passadas) {
+        const tela = await desenhar(largura);
+        await ocr.setParameters({ tessedit_pageseg_mode: modo });
+        const { data } = await ocr.recognize(tela);
+        const palavras = (data.words || []).filter(w => w.text.trim())
+          .map(w => ({ s: w.text.trim(), x0: w.bbox.x0, y0: w.bbox.y0, x1: w.bbox.x1, y1: w.bbox.y1 }));
+        camposDaImagem(palavras, tela, campos, marcados);   // só completa o que ainda está vazio
+        if (FALTA.every(k => campos[k])) break;
+      }
+      if (campos['Nome Completo'] || campos['CPF1']) return;
+    }
+    throw new Error('Não consegui ler a imagem. Escaneie reta e nítida (300 dpi).');
+  }
+
+  // Linhas da ficha: rótulos na ordem em que aparecem. O valor é o que está entre um rótulo e o próximo.
+  const LINHAS_FICHA = [
+    [['UNIDADES1', /^.{0,4}estabelecimento de saude\s*[:;.]?/]],
+    [['', /ine da equipe\s*[:;.]?/], ['ENTRADA', /entrada no estabelecimento\s*[:;.]?/]],
+    [['CPF', /\bcpf\s*[:;.]?/], ['SEXO', /\bsexo\s*[:;.]?/]],
+    [['Nome Completo', /nome completo\s*[:;.]?/]],
+    [['Nome da Mãe', /nome da mae\s*[:;.]?/]],
+    [['Nome do Pai', /nome do pai\s*[:;.]?/]],
+    [['NASC', /data de nascimento\s*[:;.]?/], ['RAÇA/COR', /raca\s*\/?\s*cor\s*[:;.]?/]],
+    [['Município de Nascimento', /municipio de nascimento\s*[:;.]?/], ['UF1', /\bestado\s*[:;.]?/], ['Nacionalidade', /nacionalidade\s*[:;.]?/]],
+    [['Email', /\be\s*-?\s*mail\s*[:;.]?/], ['CELULAR', /celular\s*[:;.]?/]],
+    [['RG', /\brg\s*[:;.]?/], ['UF2', /\buf\s*[:;.]?/], ['', /emissao\s*[:;.]?/]],
+    [['Endereço Completo', /endereco completo\s*[:;.]?/]],
+    [['Bairro', /\bbairro\s*[:;.]?/], ['Cidade', /\bcidade\s*[:;.]?/], ['CEP', /\bcep\s*[:;.]?/]],
+    [['Função CBO', /funcao\s*\(?\s*cbo\s*\)?\s*[:;.]?/], ['N do Conselho', /n?.{0,3}do conselho\s*[:;.]?/], ['UF3', /\buf\s*[:;.]?/]],
+    [['Grau de Escolaridade', /grau de escolaridade\s*[:;.]?/], ['', /medico preceptor/]]
+  ];
+  function camposDaImagem(palavras, tela, campos, marcados) {
+    const linhas = [];
+    palavras.slice().sort((a, b) => (a.y0 + a.y1) - (b.y0 + b.y1)).forEach(w => {
+      const cy = (w.y0 + w.y1) / 2;
+      const l = linhas.find(x => Math.abs(x.cy - cy) <= tela.width * 0.014);
+      if (l) { l.w.push(w); l.cy = l.w.reduce((t, i) => t + (i.y0 + i.y1) / 2, 0) / l.w.length; }
+      else linhas.push({ cy, w: [w] });
+    });
+    const lidos = {};
+    let cpfX = null, sexoW = null;
+    for (const l of linhas) {
+      l.w.sort((a, b) => a.x0 - b.x0);
+      const txt = l.w.map(w => w.s).join(' ').normalize('NFC');
+      const n = Array.from(txt, c => norm(c) || (c === ' ' ? ' ' : c)).map(c => c[0]).join('');   // mesmo tamanho de txt
+      for (const rotulos of LINHAS_FICHA) {
+        const pos = []; let de = 0;
+        for (const [campo, re] of rotulos) {
+          const m = n.slice(de).match(re);
+          if (m) { pos.push({ campo, ini: de + m.index, fim: de + m.index + m[0].length }); de = de + m.index + m[0].length; }
+        }
+        if (!pos.length || pos[0].campo !== rotulos[0][0]) continue;
+        pos.forEach((p, i) => {
+          if (p.campo && !lidos[p.campo]) lidos[p.campo] = txt.slice(p.fim, i + 1 < pos.length ? pos[i + 1].ini : undefined).trim();
+        });
+        if (rotulos[0][0] === 'CPF') {
+          cpfX = l.w[0].x0; sexoW = l.w.find(w => /^sexo/.test(norm(w.s))) || null;
+        }
+        break;
+      }
+    }
+    const letras = v => String(v || '').replace(/[_|\[\]{}<>~^"“”]+/g, ' ').replace(/^[^A-Za-zÀ-ÿ0-9(]+|[^A-Za-zÀ-ÿ0-9).]+$/g, '').replace(/\s+/g, ' ').trim();
+    const por = (k, v) => { if (v && !campos[k]) campos[k] = v; };
+    ['UNIDADES1', 'Nome Completo', 'Nome da Mãe', 'Nome do Pai', 'RAÇA/COR', 'Município de Nascimento', 'Nacionalidade',
+      'RG', 'Endereço Completo', 'Bairro', 'Cidade', 'Função CBO', 'N do Conselho', 'Grau de Escolaridade']
+      .forEach(k => por(k, letras(lidos[k])));
+    // Unidade com o CNES escrito: vale o código, que não sofre com letra lida errada.
+    const cnes = (String(lidos.UNIDADES1 || '').match(/\b\d{7}\b/) || [])[0];
+    if (cnes && nomeDaUnidade(cnes)) campos['UNIDADES1'] = nomeDaUnidade(cnes);
+    ['UF1', 'UF2', 'UF3'].forEach(k => por(k, siglaUf(letras(lidos[k]))));
+    // O leitor troca "@" por Q, & ou ©: só conserta quando logo depois vem um provedor conhecido.
+    const mail = String(lidos.Email || '').replace(/\s+/g, '')
+      .replace(/^([\w.+-]+?)[Q&©®]+(?=(?:gmail|outlook|hotmail|yahoo|icloud|live|msn|uol|bol|terra)\.com(?:\.br)?$)/i, '$1@')
+      .match(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/);
+    if (mail) por('Email', mail[0]);
+    const cel = soDig(lidos.CELULAR); if (cel.length === 10 || cel.length === 11) por('CELULAR', cel);
+    const cpf = soDig(lidos.CPF);
+    if (cpfValido(cpf)) [[0, 3], [3, 6], [6, 9], [9, 11]].forEach(([a, b], i) => por('CPF' + (i + 1), cpf.slice(a, b)));
+    const cep = soDig(lidos.CEP); if (cep.length === 8) { por('CEP1', cep.slice(0, 5)); por('CEP2', cep.slice(5)); }
+    [['NASC', lidos.NASC], ['ENTRADA', lidos.ENTRADA]].forEach(([k, v]) => {
+      const g = soDig(v);
+      if (g.length === 8 && +g.slice(0, 2) <= 31 && +g.slice(2, 4) <= 12) { por(k + '1', g.slice(0, 2)); por(k + '2', g.slice(2, 4)); por(k + '3', g.slice(4)); }
+    });
+    // Sexo: compara a tinta dentro dos quadrinhos M e F. Medidas da ficha: CPF em x=48, Sexo em 310, quadros em 351 e 388.
+    if (sexoW && cpfX != null && !marcados.some(x => /^[MF]$/.test(x.label))) {
+      const pt = (sexoW.x0 - cpfX) / 262, cy = (sexoW.y0 + sexoW.y1) / 2, lado = Math.round(11 * pt);
+      const tinta = dx => {
+        const g = tela.getContext('2d').getImageData(Math.round(sexoW.x0 + dx * pt - lado / 2), Math.round(cy - lado / 2 - pt), lado, lado).data;
+        let t = 0; for (let i = 0; i < g.length; i += 4) if (g[i] + g[i + 1] + g[i + 2] < 330) t++;
+        return t / (g.length / 4);
+      };
+      if (pt > 0.5) { const m = tinta(41), f = tinta(78); if (Math.max(m, f) > 0.06 && Math.max(m, f) > 2.5 * Math.min(m, f)) marcados.push({ label: m > f ? 'M' : 'F' }); }
+    }
+  }
+  function cpfValido(c) {
+    if (!/^\d{11}$/.test(c) || /^(\d)\1+$/.test(c)) return false;
+    const dv = k => { let t = 0; for (let i = 0; i < k; i++) t += +c[i] * (k + 1 - i); return ((t * 10) % 11) % 10; };
+    return dv(9) === +c[9] && dv(10) === +c[10];
   }
 
   function rotuloMaisProximo(rect, textos) {
@@ -322,6 +631,28 @@
     return { municipio, uf, original:raw };
   }
 
+  // "SP", "sp", "S.P.", "São Paulo", "SSP/SP" -> "SP". Sem UF reconhecível -> "".
+  function siglaUf(valor) {
+    const n = norm(valor).replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!n) return '';
+    const junto = n.replace(/ /g, '').toUpperCase();
+    if (UFS_BRASIL[junto]) return junto;
+    const siglas = Object.keys(UFS_BRASIL);
+    const porNome = siglas.filter(u => (' ' + n + ' ').includes(' ' + norm(UFS_BRASIL[u]) + ' '))
+      .sort((a, b) => UFS_BRASIL[b].length - UFS_BRASIL[a].length)[0];
+    if (porNome) return porNome;
+    const soltas = n.toUpperCase().split(' ').filter(p => UFS_BRASIL[p]);
+    return new Set(soltas).size === 1 ? soltas[0] : '';
+  }
+
+  // Acre é o 1º da lista: fica lá quando ninguém escolhe. Só vale se a própria ficha confirmar.
+  const CIDADES_ACRE = new Set(['acrelandia','assis brasil','brasileia','bujari','capixaba','cruzeiro do sul','epitaciolandia',
+    'feijo','jordao','mancio lima','manoel urbano','marechal thaumaturgo','placido de castro','porto acre','porto walter',
+    'rio branco','rodrigues alves','santa rosa do purus','sena madureira','senador guiomard','tarauaca','xapuri']);
+  function acreConfirmado(d) {
+    return d.ufNascPeloMunicipio === 'AC' || CIDADES_ACRE.has(norm(d.municipioNasc)) || /^699\d{5}$/.test(d.cep || '');
+  }
+
   function montar(form) {
     const c = form.campos, m = form.marcados.map(x => norm(x.label));
     const get = (...n) => { for (const k of n) if (c[k] != null) return c[k]; return ''; };
@@ -336,7 +667,7 @@
 
     const municipioNascRaw = get('Município de Nascimento','Munic\u00edpio de Nascimento');
     const municipioUf = separarMunicipioUf(municipioNascRaw);
-    const ufNascFicha = String(get('UF1') || '').trim();
+    const ufNascFicha = siglaUf(get('UF1'));
     // Quando o próprio município traz "- UF", essa informação explícita tem prioridade.
     // Ex.: "Formosa - GO" -> município Formosa + estado Goiás, mesmo se UF1 vier divergente.
     const ufNascFinal = municipioUf.uf || ufNascFicha;
@@ -354,10 +685,10 @@
       ufNascFicha,
       // UF1 = nascimento | UF2 = RG | UF3 = conselho. Não reutilizar uma UF em outro campo.
       // Se o município trouxer sufixo de UF válido, ele tem prioridade sobre UF1.
-      ufNasc:ufNascFinal, ufRg:get('UF2'), ufConselho:get('UF3'), nacionalidade:get('Nacionalidade').trim(), raca:get('RAÇA/COR','RA\u00c7A/COR').trim(),
+      ufNasc:ufNascFinal, ufRg:siglaUf(get('UF2')), ufConselho:siglaUf(get('UF3')), nacionalidade:get('Nacionalidade').trim(), raca:get('RAÇA/COR','RA\u00c7A/COR').trim(),
       escolaridade:get('Grau de Escolaridade'), conselho:get('N do Conselho'),
       funcaoCBO:get('Função CBO','Fun\u00e7\u00e3o CBO'), unidade:get('UNIDADES1').trim(),
-      sexo, autonomo:tem(/autonomo|autônomo/)
+      sexo, autonomo:tem(/autonomo|autônomo/), imagem:!!form.imagem
     };
   }
 
@@ -475,6 +806,9 @@
       if (d.naoUsados && d.naoUsados.length) rel.vazio.push('Sem campo no cadastro (não preenchido): ' + d.naoUsados.join(', '));
       if (!d.sexo) { /* o aviso "Sexo (confira)" já sai abaixo */ }
     }
+    const avisos = [];
+    if (d.imagem) avisos.push('Ficha escaneada: confira tudo antes de salvar.' + (d.email ? ' E-mail: confira letra por letra.' : ''));
+    if (document.querySelector('.entity_table input[id*="ocupacao_id"]')) avisos.push('A grade já tinha ocupação. Confira.');
 
     // Município com UF embutida tem prioridade sobre UF1.
     // Não é uma inferência por nome da cidade: a sigla precisa estar escrita na própria ficha.
@@ -519,8 +853,13 @@
     // Normaliza a ocupação ANTES de qualquer dependência de conselho/CBO.
     // Atendente Administrativo e Estagiário usam Assistente Administrativo (4110-10).
     const ocupFicha = normalizarOcupacaoFicha(d.funcaoCBO);
-    const avisoCboAposPreencher = ocupFicha.aviso || '';
+    if (ocupFicha.aviso) avisos.push(ocupFicha.aviso);
     const ocupBusca = ocupFicha.busca;
+
+    // Sobra de outra ficha lida na mesma página: sem isto, o CBO/unidade anterior ficava no campo.
+    if (ocupBusca) await limparToken('profissional_ocupacao_token');
+    if (d.unidade) await limparToken('profissional_unidade_token');
+    if (d.municipioNasc) await limparToken('profissional_nascimento_municipio_token');
 
     // 1) CEP PRIMEIRO. O Saúde Simples pode reconstruir vários selects enquanto
     //    resolve o endereço; por isso nenhum estado é definido antes desta etapa.
@@ -552,13 +891,7 @@
     if (ocupFicha.corrigido) {
       rel.ok.push('CBO ajustado: ' + ocupFicha.original + ' → ' + ocupFicha.busca + ' (' + ocupFicha.codigo + ')');
     }
-    const okOcup = ocupBusca ? await selToken(['ocupacao'], ocupBusca, 'Ocupação', {
-      searches: ocupFicha.codigo
-        ? [soDig(ocupFicha.codigo), ocupFicha.codigo, ocupBusca, termoBusca(ocupBusca)]
-        : [ocupBusca, termoBusca(ocupBusca)],
-      code: ocupFicha.codigo,
-      strict: true
-    }) : '';
+    const okOcup = ocupBusca ? await selOcupacao(ocupFicha, avisos) : '';
 
     // ÓRGÃO DE CLASSE É DEDUZIDO PELO CBO.
     // Quando a ficha traz apenas o código (ex.: 225125), usamos o texto da ocupação
@@ -590,9 +923,11 @@
     }
     await aplicarUfConselhoFicha(d);
 
-    // Só mostra a conversão depois que os campos principais já foram preenchidos
+    await tirarAcreSemProva(d, avisos);
+
+    // Só mostra os avisos depois que os campos principais já foram preenchidos
     // e a tentativa de inclusão da ocupação/unidade terminou.
-    if (avisoCboAposPreencher) avisoCboPersistente = avisoCboAposPreencher;
+    avisoCboPersistente = avisos.join('\n');
 
     if (d.cpf) {
       status('Consultando o CNES pelo CPF...');
@@ -985,11 +1320,36 @@
     return '';
   }
 
+  // Token sem o "×" do botão de apagar
+  function textoToken(tok) { const p = tok.querySelector('p'); return (p || tok).textContent.replace(/\s*[×✕]\s*$/, '').trim(); }
+  async function limparToken(base) {
+    const i = elx('token-input-' + base), ul = i && i.closest('ul');
+    const x = ul && ul.querySelector('.token-input-delete-token');
+    if (x) { x.click(); await espera(150); }
+  }
+
+  // Ocupação: o NOME escrito na ficha manda; o código só vale se for da mesma ocupação.
+  // Antes, "Médico Clínico" com o código 225112 virava neurologista, porque o nome era ignorado.
+  async function selOcupacao(o, avisos) {
+    const cod = soDig(o.codigo);
+    const buscas = [cod, cod && cod.slice(0, 4) + '-' + cod.slice(4), o.nome, o.nome && termoBusca(o.nome)].filter(Boolean);
+    const op = { strict: true, code: cod, nome: o.nome, searches: buscas, silencioso: !!cod };
+    let ok = await selToken(['ocupacao'], o.nome || cod, 'Ocupação', op);
+    if (ok || !cod) {
+      if (ok && op.conflito) avisos.push('CBO ' + cod + ' é ' + op.conflito + '. Usado o nome da ficha: ' + o.nome + '. Confira.');
+      return ok;
+    }
+    // O nome da ficha não existe na lista do sistema: resta o código, sempre com aviso.
+    ok = await selToken(['ocupacao'], cod, 'Ocupação', { strict: true, code: cod, searches: [cod] });
+    if (ok && op.conflito) avisos.push('Ficha: ' + o.nome + '. Pelo CBO ' + cod + ' entrou ' + op.conflito + '. Confira.');
+    return ok;
+  }
+
   async function selToken(matchers, termo, label, opts) {
     opts = opts || {};
     let input = acharTokenInput(matchers);
     for (let k=0; k<15 && !input; k++){ await espera(200); input = acharTokenInput(matchers); }
-    if (!input || !termo) { rel.vazio.push(label + (input ? '' : ' (campo não encontrado)')); return ''; }
+    if (!input || !termo) { if (!opts.silencioso) rel.vazio.push(label + (input ? '' : ' (campo não encontrado)')); return ''; }
 
     const tokenAtual = () => {
       const i = acharTokenInput(matchers) || input;
@@ -1001,7 +1361,7 @@
 
     const j = (typeof unsafeWindow!=='undefined' && unsafeWindow.jQuery) || window.jQuery;
     const alvo = norm(termo);
-    const codigo = soDig(opts.code || '');
+    let codigo = soDig(opts.code || '');
     const tentativas = [];
     const add = x => {
       x = String(x || '').trim();
@@ -1011,6 +1371,7 @@
     add(opts.search); add(opts.search2); add(termo);
 
     for (const digitar of tentativas) {
+      if (opts.code && !codigo && /^[\d-]+$/.test(digitar)) continue;   // código já descartado
       input = acharTokenInput(matchers) || input;
       if (!input) break;
       input.focus();
@@ -1032,7 +1393,7 @@
 
       let li = null;
       let liCasouPorCodigo = false;
-      let liCasouPorNomeExato = false;
+      let semCasar = 0;
       for (let i=0; i<32 && !li; i++) {
         await espera(160);
         if (j && i % 6 === 5) { try { j(input).trigger('keyup'); } catch(e){} }
@@ -1047,12 +1408,17 @@
         // Ex.: "Médico Clínico" não pode casar com "Médico oncologista clínico".
         if (codigo) {
           li = lis.find(x => codigoCboExato(x.textContent, codigo));
+          if (li && opts.nome && !mesmaOcupacao(opts.nome, li.textContent)) {
+            opts.conflito = nomeCboLimpo(li.textContent).toUpperCase();   // código de outra ocupação: segue pelo nome
+            codigo = ''; li = null; break;
+          }
           liCasouPorCodigo = !!li;
         }
         if (!li) {
-          li = lis.find(x => nomeCboExato(x.textContent, termo));
-          liCasouPorNomeExato = !!li;
+          li = lis.find(x => nomeCboExato(x.textContent, termo))
+            || (opts.strict ? lis.find(x => nomeCboMesmo(x.textContent, termo)) : null);   // Médica Clínica = Médico Clínico
         }
+        if (!li && opts.strict && ++semCasar >= 10) break;   // lista aberta há 1,6 s e sem a ocupação
         if (!li && !opts.strict) {
           let best=null, bs=0;
           for (const x of lis) { const sc=overlapCbo(alvo, x.textContent); if(sc>bs){bs=sc;best=x;} }
@@ -1077,13 +1443,12 @@
           tok = tokenAtual();
         }
         if (tok) {
-          const txt = tok.textContent.trim();
-          const codeOk = !codigo || liCasouPorCodigo || codigoCboExato(txt, codigo);
-          const nomeOk = codigo
-            ? codeOk
-            : (opts.strict ? (liCasouPorNomeExato || nomeCboExato(txt, termo))
+          // Confere o que REALMENTE ficou no campo, pelo mesmo critério que escolheu o item.
+          const txt = textoToken(tok);
+          const certo = liCasouPorCodigo ? codigoCboExato(txt, codigo)
+            : (opts.strict ? nomeCboMesmo(txt, termo)
                            : (overlapCbo(alvo, txt) >= 0.6 || norm(txt).includes(alvo)));
-          if (codeOk && nomeOk) {
+          if (certo) {
             rel.ok.push(label + ' → ' + txt.slice(0,55));
             return norm(txt);
           }
@@ -1093,7 +1458,7 @@
         }
       }
     }
-    rel.vazio.push(label + (opts.strict ? ' (sem correspondência — confira manualmente)' : ' (lista não abriu)'));
+    if (!opts.silencioso) rel.vazio.push(label + (opts.strict ? ' (sem correspondência — confira manualmente)' : ' (lista não abriu)'));
     console.warn('[Token] falha ao selecionar', {label, termo, codigo, tentativas});
     return '';
   }
@@ -1162,6 +1527,19 @@
       .trim();
   }
   function nomeCboExato(a,b){ return nomeCboLimpo(a) === nomeCboLimpo(b); }
+  // igual a menos de gênero/plural: "Médica Clínica" = "Médico Clínico"
+  function nomeCboMesmo(a,b){ const x=foldCbo(nomeCboLimpo(a)), y=foldCbo(nomeCboLimpo(b)); return !!x && x === y; }
+  // O nome da ficha e o do código falam da mesma ocupação?
+  function mesmaOcupacao(ficha, site){
+    const a = foldCbo(nomeCboLimpo(ficha)).split(' ').filter(Boolean), b = foldCbo(nomeCboLimpo(site)).split(' ').filter(Boolean);
+    if (!a.length || a.join(' ') === b.join(' ')) return true;
+    const papel = w => /^(medic|tecnic|auxiliar|agente|assistente|enfermeir|cirurgi|gerente|diretor|supervisor)$/.test(w);
+    const pa = a.filter(papel), pb = b.filter(papel);
+    if (pa.length && pb.length && !pa.some(w => pb.includes(w))) return false;      // técnico x auxiliar
+    const da = a.filter(w => !papel(w) && w !== 'geral');
+    if (!da.length) return pa.some(w => pb.includes(w));                              // só "Médico"
+    return da.some(w => b.includes(w));                                               // clínico x neurologista = não
+  }
   function codigoCboExato(texto,codigo){
     codigo = soDig(codigo);
     if (!codigo) return true;
@@ -1247,6 +1625,7 @@
       return {
         original,
         busca: 'Assistente Administrativo',
+        nome: 'Assistente Administrativo',
         codigo: '4110-10',
         corrigido: true,
         necessitaConfirmacao: false,
@@ -1256,14 +1635,20 @@
       };
     }
 
-    // Quando a ficha já traz o CBO numérico (ex.: 225125), o código é a chave exata
-    // de pesquisa no autocomplete. Não tentamos adivinhar a descrição.
-    const codigoNumerico = soDig(original);
-    if (/^\d{6}$/.test(codigoNumerico) && codigoNumerico === original.replace(/\D/g,'')) {
-      return { original, busca: codigoNumerico, codigo: codigoNumerico, corrigido: false, necessitaConfirmacao: false, aviso: '' };
-    }
+    // Separa o código do nome: "225125 - Médico Clínico", "Médico Clínico (CBO 2251-25)", "2251.25"
+    const RE_COD = /\b\d{4}\s*[-.]?\s*\d{2}\b/g;
+    const codigos = new Set((original.match(RE_COD) || []).map(soDig));
+    let codigo = codigos.size === 1 ? [...codigos][0] : '';
+    const nome = original.replace(RE_COD, ' ').replace(/\bcbo\b\s*[:nº°.]*/gi, ' ').replace(/\(\s*[ao]?\s*\)/gi, ' ')
+      .replace(/\s+/g, ' ').replace(/^[\s\-–—:\/|,;.]+|[\s\-–—:\/|,;.]+$/g, '').trim();
+    let aviso = '';
 
-    return { original, busca: original, codigo: '', corrigido: false, necessitaConfirmacao: false, aviso: '' };
+    // Médico clínico: código único e conhecido. Se a ficha trouxer outro, vale o nome escrito.
+    if (/^(?:medic[oa] )?clinic[oa](?: geral)?$|^clinica medica$/.test(norm(nome))) {
+      if (codigo && codigo !== '225125') aviso = 'CBO ' + codigo + ' não é de Médico Clínico. Usado 225125. Confira.';
+      return { original, busca: 'Médico clínico', nome: 'Médico clínico', codigo: '225125', corrigido: false, necessitaConfirmacao: false, aviso };
+    }
+    return { original, busca: nome || codigo, nome, codigo, corrigido: false, necessitaConfirmacao: false, aviso };
   }
 
   function mapOrgaoClasse(funcao){ const s=norm(funcao); if(!s) return '';
@@ -1279,7 +1664,7 @@
     if(/doutor/.test(s)) return 'Doutorado';
     if(/mestr/.test(s)) return 'Mestrado';
     if(/especializ|residencia|pos.?gradua/.test(s)) return 'Especialização/Residência';
-    if(/superior|3.?\s*grau|graduac|graduad|ensino superior/.test(s)) return inc ? 'Superior incompleto (3° grau incompleto)' : 'Superior completo (3° grau completo)';
+    if(/superior|3.?\s*grau|graduac|graduad|ensino superior|bacharel|licenciat/.test(s)) return inc ? 'Superior incompleto (3° grau incompleto)' : 'Superior completo (3° grau completo)';
     if(/medio|2.?\s*grau/.test(s)) return inc ? 'Médio incompleto (2° grau incompleto)' : 'Médio completo (2° grau completo)';
     if(/fundamental|1.?\s*grau/.test(s)) return inc ? 'Fundamental incompleto (1° grau incompleto)' : 'Fundamental completo (1° grau completo)';
     if(/alfabetizad/.test(s)) return 'Alfabetizado';
@@ -1412,12 +1797,25 @@
 
     const atual = elx(id);
     const atualTxt = atual && atual.options && atual.selectedIndex >= 0 ? atual.options[atual.selectedIndex].text : '—';
-    rel.vazio.push((label || id) + ' (esperado ' + texto + '; ficou ' + atualTxt + ')');
+    if (norm(atualTxt) !== norm(texto)) limparSelectSePossivel(id);   // vazio é melhor que estado errado
+    rel.vazio.push((label || id) + ' (esperado ' + texto + ')');
     console.warn('[UF] não permaneceu selecionada', {id, esperado:texto, atual:atualTxt});
     return false;
   }
 
+  // Rede de segurança: nenhum estado da tela termina em Acre sem a ficha confirmar, venha de onde vier.
+  async function tirarAcreSemProva(d, avisos){
+    if (d.ufNasc === 'AC' && !acreConfirmado(d)) avisos.push('UF nascimento: AC na ficha. Confira.');
+    if (d.ufRg === 'AC' && !acreConfirmado(d)) avisos.push('UF do RG: AC na ficha. Confira.');
+    if (acreConfirmado(d)) return;
+    for (const e of document.querySelectorAll('select[id^="profissional_"][id$="_estado_id"]')) {
+      const o = e.options[e.selectedIndex];
+      if (o && norm(o.text) === 'acre') await limparSelectConfirmado(e.id, e.id);
+    }
+  }
+
   async function aplicarUfsPessoaisFicha(d){
+    if (!acreConfirmado(d)) d = Object.assign({}, d, { ufNasc: d.ufNasc === 'AC' ? '' : d.ufNasc, ufRg: d.ufRg === 'AC' ? '' : d.ufRg });
     if (d.ufNasc) await setSelConfirmado('profissional_nascimento_estado_id', estado(d.ufNasc), 'UF nascimento');
     else await limparSelectConfirmado('profissional_nascimento_estado_id', 'UF nascimento');
 
@@ -1624,17 +2022,17 @@
     '<div class="hd">'+
       '<div class="brand"><img class="brand-logo" src="'+OM30_LOGO+'" alt="OM30">'+
         '<div class="brand-copy"><span class="brand-kicker">OM30 · Saúde Simples</span>'+
-        '<b>Preencher Profissional</b><small>Ficha PDF ou texto · CNES · v4.28</small></div></div>'+
+        '<b>Preencher Profissional</b><small>Ficha, foto ou texto · CNES · v'+VERSAO+'</small></div></div>'+
       '<button class="x" id="ps-close" title="Fechar">×</button>'+
     '</div>'+
     '<div class="brand-line"></div>'+
     '<div class="bd">'+
       '<div class="intro"><b>Ficha de cadastro</b><span>Envie a ficha em PDF ou cole os dados em texto para completar o cadastro automaticamente.</span></div>'+
-      '<input type="file" id="ps_pdf" accept="application/pdf,.pdf,text/plain,.txt" style="display:none"/>'+
+      '<input type="file" id="ps_pdf" accept="application/pdf,.pdf,image/*,text/plain,.txt" style="display:none"/>'+
       '<label for="ps_pdf" id="ps-file">'+
         '<span class="upload-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3-3 3 3"/></svg></span>'+
-        '<span class="upload-copy"><strong id="ps-file-title">Arraste a ficha aqui</strong><span id="ps-file-sub">ou clique para escolher o PDF ou .txt</span></span>'+
-        '<span class="pdf-tag">PDF · TXT</span>'+
+        '<span class="upload-copy"><strong id="ps-file-title">Arraste a ficha aqui</strong><span id="ps-file-sub">PDF, foto, escaneado ou .txt</span></span>'+
+        '<span class="pdf-tag">PDF · JPG</span>'+
       '</label>'+
       '<div id="ps-file-ok"><span class="ok-dot">✓</span><span id="ps-file-ok-txt">Ficha pronta para leitura</span></div>'+
       '<div class="ps-ou"><span>ou cole os dados</span></div>'+
@@ -1671,7 +2069,7 @@
   function definirArquivo(f){
     if (!f) return;
     const ehTxt = f.type === 'text/plain' || /\.txt$/i.test(f.name);
-    if (!ehTxt && f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) { status('Esse arquivo não é PDF nem .txt.'); return; }
+    if (!ehTxt && !ehImagem(f) && f.type !== 'application/pdf' && !/\.pdf$/i.test(f.name)) { status('Use PDF, foto (JPG/PNG) ou .txt.'); return; }
     const mudouArquivo = !arquivoPdf || arquivoPdf.name !== f.name || arquivoPdf.size !== f.size || arquivoPdf.lastModified !== f.lastModified;
     arquivoPdf = f;
     const dz = elx('ps-file');
@@ -1683,7 +2081,7 @@
     if (titulo) titulo.textContent = f.name;
     if (sub) sub.textContent = tamanhoArquivo(f.size) + ' · clique para trocar a ficha';
     if (ok) ok.classList.add('show');
-    if (okTxt) okTxt.textContent = (ehTxt ? 'Texto' : 'PDF') + ' carregado e pronto para leitura';
+    if (okTxt) okTxt.textContent = (ehTxt ? 'Texto' : ehImagem(f) ? 'Imagem' : 'PDF') + ' carregado e pronto para leitura';
     status('');
   }
   elx('ps_pdf').addEventListener('change', e => definirArquivo(e.target.files[0]));

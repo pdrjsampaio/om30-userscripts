@@ -3,7 +3,9 @@
 // @name:pt-BR   OM30 - Procedimentos USAFA/UBS
 // @name:pt      OM30 - Procedimentos USAFA/UBS
 // @namespace    https://om30.com.br/
-// @version      1.1.2
+// @version      1.1.3
+// @updateURL    https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Procedimentos-USAFA-UBS.user.js
+// @downloadURL  https://raw.githubusercontent.com/pdrjsampaio/om30-userscripts/main/OM30-Procedimentos-USAFA-UBS.user.js
 // @description  Procedimentos nas USAFAs e UBSs (Atenção Básica). Para o Pronto Atendimento, use o Procedimentos PA.
 // @author       Pedro Sampaio - Samp
 // @match        https://guarujahomolog.saudesimples.net/ambulatorial/atencao_basica/atendimentos/*
